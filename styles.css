@@ -335,8 +335,11 @@ section > * { flex-shrink: 0; }
 .dog { flex: none; overflow: visible; }
 .dog-full { width: 92px; }
 .host { display: flex; align-items: center; gap: 8px; text-align: left; }
-.bubble { position: relative; flex: 1; background: var(--surface); border: 3px solid var(--peri); border-radius: 18px; padding: 6px 12px; color: var(--ink); line-height: 1.25; }
-.bubble::before { content: ""; position: absolute; left: -10px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: var(--surface); border-left: 3px solid var(--peri); border-bottom: 3px solid var(--peri); transform: rotate(45deg); }
+.bubble { position: relative; flex: 1; background: var(--surface); border: 3px solid var(--peri); border-radius: 12px; padding: 6px 12px; color: var(--ink); line-height: 1.25; }
+/* The tail is a border-colored triangle with a smaller fill one laid over the edge. */
+.bubble::before, .bubble::after { content: ""; position: absolute; top: 50%; right: 100%; border: solid transparent; }
+.bubble::before { border-width: 8px; border-left: 0; border-right-color: var(--peri); margin: -8px 3px 0 0; }
+.bubble::after { border-width: 7px; border-left: 0; border-right-color: var(--surface); margin-top: -7px; }
 .host.bought .bubble { animation: thump 0.32s ease; }
 .dog-bob { animation: bob 2.4s ease-in-out infinite; }
 .dog .eyes { animation: blink 4s infinite; transform-origin: 100px 65px; }
