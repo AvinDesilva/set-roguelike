@@ -6,6 +6,12 @@ A roguelike card-matching game to play solo or pass around among up to five play
 
 Open `index.html` in a browser. There is nothing to build or install.
 
+## Hosting
+
+The game is static files, so any static host can serve it. `amplify.jsonc` sets it up for AWS Amplify: connect this repository in the Amplify console and every push to `main` deploys. The build copies the game's files into `dist`; new kinds of files (images, sounds) must be added to that copy command.
+
+Best scores and games in progress are saved in the browser, per web address.
+
 ## Biscuit
 
 Biscuit, a small dog in a robot walker, sets each floor's challenge and runs the shop. The art is in `dog.js`.

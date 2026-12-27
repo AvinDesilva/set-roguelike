@@ -1,0 +1,10 @@
+{
+  "name": "terino",
+  // Nothing to compile: the build copies only the game's own files into dist,
+  // so the README and tests stay off the public site.
+  "deploy": {
+    "install": "echo 'Nothing to install'",
+    "build": "rm -rf dist && mkdir dist && cp index.html *.js *.css dist/",
+    "output_directory": "dist"
+  }
+}
