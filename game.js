@@ -348,10 +348,35 @@
     return R.canSkip(next, p.path) ? [next, next + 1] : [next];
   }
 
+  // Picking a floor, from the map or the skip button, gets a word from Biscuit.
   function jump(floor) {
-    if (!reachable(me()).includes(floor)) return;
+    const p = me();
+    if (!reachable(p).includes(floor) || floor === S.g.shop.next) return;
     S.g.shop.next = floor;
-    go('shop');
+    said(floor > p.floor + 1 ? skipNews(p.floor, floor) : `Floor ${floor} it is. No shortcuts.`);
+  }
+
+  // How the floor being skipped to differs from the one just played.
+  function skipNews(from, to) {
+    const news = [];
+    const [was, now] = [R.minimumFor(from), R.minimumFor(to)];
+    if (R.isBoss(to)) news.push('it’s a boss');
+    if (now !== was) news.push(`matches must be worth ${now}+`);
+    if (timeOn(to) !== timeOn(from)) news.push(`you get ${timeOn(to)} seconds, not ${timeOn(from)}`);
+    return news.length ? `Skipping floor ${to - 1}? On floor ${to}, ${news.join(', ')}.`
+      : `Skipping floor ${to - 1}? Floor ${to} plays like your last one.`;
+  }
+
+  function skip() {
+    const p = me();
+    const can = reachable(p);
+    const next = p.floor + 1;
+    if (can.length > 1) return jump(S.g.shop.next === can[1] ? can[0] : can[1]);
+    // Boss floors and a spent skip both get the button shaken back.
+    said(R.isBoss(next) ? `Uh-uh. Floor ${next} is a boss. Nobody sneaks past me.`
+      : 'You used this act’s skip. Paws on the floor.', 'smug');
+    app.querySelector('[data-act="skip"]').classList.add('refuse');
+    navigator.vibrate?.([40, 60, 40]);
   }
 
   function mapHTML() {
@@ -383,9 +408,8 @@
   }
 
   // Biscuit says something about what just changed hands.
-  function said(text) {
-    S.g.last.bought = true;
-    S.g.last.says = text;
+  function said(text, mood = 'happy') {
+    Object.assign(S.g.last, { bought: true, says: text, mood });
     ask = null;
     go('shop');
   }
@@ -483,7 +507,7 @@
     const result = score
       ? `<b class="result">Match! +${score.total}${score.chips ? ` <small>(${score.chips} × ${+score.mult.toFixed(1)})</small>` : ''}</b>`
       : `<b class="result fail">${p.hearts <= 0 ? 'Out of hearts' : 'Time’s up. You lose a heart.'}</b>`;
-    const [mood, says] = S.g.last.bought ? ['happy', S.g.last.says || 'Sold! It suits you.']
+    const [mood, says] = S.g.last.bought ? [S.g.last.mood || 'happy', S.g.last.says || 'Sold! It suits you.']
       : p.hearts <= 0 ? ['smug', 'Come back for a rematch.']
       : p.done ? ['shock', 'You climbed the whole thing!']
       : score ? ['happy', line(['Good nose! Spend it here.', 'Fine, you got me. Shop’s open.', 'Treats for you, points for me.'])]
@@ -657,7 +681,7 @@
         <li>Trailing in a group? Biscuit sells tricks to use on the leader, and far-behind last place gets +${CONFIG.underdogMult} mult.</li>
         <li>The clock shrinks, and from floor ${CONFIG.floorsPerAct} a match must be worth a minimum.</li>
         <li>Every ${CONFIG.floorsPerAct}th floor is a boss floor, with a higher minimum.</li>
-        <li>Once per act, you can skip a floor from the shop map, without its points or shop. Boss floors can’t be skipped.</li>
+        <li>Once per act, you can skip a floor from the shop, without its points or shop. Boss floors can’t be skipped.</li>
         <li>One hint per turn. Tap during scoring to hurry it.</li>
       </ul>
       <h2>What counts as a match</h2>
@@ -757,6 +781,8 @@
           <span><b>${R.TRICKS[t.id].name} <em>on ${esc(S.g.players[t.target].name)}</em></b><span>${R.TRICKS[t.id].text}</span></span>
           <span class="price">${t.price || 'Free'}</span>
         </button>` : '';
+      const skipping = !stop && S.g.shop.next > p.floor + 1 && reachable(p).includes(S.g.shop.next);
+      const barred = !stop && reachable(p).length < 2;
       return `<section class="shop">
         <div class="turnbar" style="--seat:${SEATS[S.g.turn]}"><span class="who">${esc(p.name)}</span>
           <span class="hearts">${hearts(Math.max(0, p.hearts))}</span></div>
@@ -765,7 +791,9 @@
         ${stop ? '' : `<div class="row"><h2>Biscuit’s charms</h2><span class="price">${p.wallet} to spend</span></div>
           <div class="items">${prank}${items || '<p class="muted">Sold out.</p>'}</div>
           ${charms(p)}`}
-        <div class="go">${stop ? '' : `<button data-act="reroll" ${p.wallet < S.g.shop.rerollCost ? 'disabled' : ''}>Restock (${S.g.shop.rerollCost})</button>`}
+        <div class="go">${stop ? '' : `<button data-act="skip" class="${barred ? 'barred' : ''}">${
+            skipping ? 'Undo skip' : `Skip floor ${p.floor + 1}`}</button>
+          <button data-act="reroll" ${p.wallet < S.g.shop.rerollCost ? 'disabled' : ''}>Restock (${S.g.shop.rerollCost})</button>`}
           <button class="primary" data-act="done">${!stop && S.g.shop.next > p.floor + 1 ? `Skip to floor ${S.g.shop.next}`
           : !solo() ? 'Pass phone' : stop ? 'See results' : 'Next floor'}</button></div>
         ${stop ? '' : sheet()}
@@ -844,6 +872,7 @@
     reroll,
     done: advance,
     jump: (el) => jump(+el.dataset.floor),
+    skip,
   };
 
   app.addEventListener('click', (e) => {
