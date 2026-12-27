@@ -22,6 +22,7 @@ Biscuit, a little robot pup, sets each floor's challenge and runs the shop. The 
 - Floors come in acts of four, and the fourth is a boss floor.
 - What a match must be worth to count, by act (normal floors / boss): any / 30, then 30 / 45, then 45 / 60. A fourth act stays at 45 / 60. Upgrades count toward it.
 - Once per act you can skip a floor from the shop: no risk, but no points or shop either. Boss floors can't be skipped.
+- Each boss has its own gimmick, in a new order every run: Lights out (a dark row that moves), Zoomies (cards swap places), Short fuse (wrong picks cost 10 seconds), Power cut (no charms or hint) or Double fetch (find two matches).
 - Miss the clock and you lose a heart. Four misses and you are out.
 - The clock loses 3 seconds every 3 floors (never below 10, before upgrades).
 - A match scores chips × mult. Each card adds 5 chips plus bonuses. Each differing trait adds 1 mult, and combos add or multiply more.
