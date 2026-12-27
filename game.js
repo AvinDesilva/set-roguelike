@@ -352,6 +352,7 @@
     if (u.kind === 'heart') p.hearts++;
     else p.upgrades[id] = (p.upgrades[id] || 0) + 1;
     S.g.shop.offers = S.g.shop.offers.filter((o) => o !== id);
+    S.g.last.bought = true;
     go('shop');
   }
 
@@ -362,6 +363,37 @@
     S.g.shop.rerollCost += 10;
     S.g.shop.offers = R.rollShop(p, S.g.mode);
     go('shop');
+  }
+
+  // ---------- Biscuit, the challenger and shopkeeper ----------
+  const { Dog } = window;
+  const host = (mood, speech, cls = '') =>
+    `<div class="host ${cls}">${Dog(mood)}<div class="bubble">${speech}</div></div>`;
+  // Picked by floor and seat, so a line holds still while the screen redraws.
+  const line = (lines) => lines[(me().floor + S.g.turn) % lines.length];
+
+  function challenge() {
+    if (S.g.turnState.started) return host('idle', 'Catching your breath? Your cards are waiting.');
+    const need = R.minimumFor(me().floor);
+    const what = need ? `a match worth ${need}` : 'one match';
+    return host('smug', line([
+      `Find ${what}. Bet you can’t.`,
+      `I hid ${what} in there. Go fetch.`,
+      `Floor ${me().floor} wants ${what}. Impress me.`,
+    ]));
+  }
+
+  function keeper(score) {
+    const p = me();
+    const result = score
+      ? `<b class="result">Match! +${score.total}${score.chips ? ` <small>(${score.chips} × ${+score.mult.toFixed(1)})</small>` : ''}</b>`
+      : `<b class="result fail">${p.hearts <= 0 ? 'Out of hearts' : 'Time’s up. You lose a heart.'}</b>`;
+    const [mood, says] = S.g.last.bought ? ['happy', 'Sold! It suits you.']
+      : p.hearts <= 0 ? ['smug', 'Come back for a rematch.']
+      : p.done ? ['shock', 'You climbed the whole thing!']
+      : score ? ['happy', line(['Good nose! Spend it here.', 'Fine, you got me. Shop’s open.', 'Treats for you, points for me.'])]
+      : ['smug', line(['I win that one. Need a little help?', 'Woof. Maybe buy an edge?'])];
+    return host(mood, `${result}<span>${says}</span>`, S.g.last.bought ? 'bought' : '');
   }
 
   // ---------- screens ----------
@@ -383,6 +415,7 @@
 
   function info() {
     return `<ul>
+        <li>Biscuit, the robot dog, sets each floor’s challenge and runs your shop.</li>
         <li>Find one match on your own board before time runs out, or lose one of ${CONFIG.hearts} hearts.</li>
         <li>A match scores chips × mult. Cards add chips, and each differing trait adds mult.</li>
         <li>Spend points in your shop. Spending never lowers your score.</li>
@@ -409,7 +442,7 @@
       const tabs = `<div class="tabs">${[['setup', 'New game'], ['info', 'How to play']].map(([v, label]) =>
         `<button data-act="tab" data-v="${v}" aria-pressed="${tab === v}">${label}</button>`).join('')}</div>`;
       return `<section class="menu">
-        <h1>Terino<small>roguelike</small></h1>
+        <h1>Terino<small>roguelike</small>${Dog('idle', true)}</h1>
         ${tabs}
         ${tab === 'info' ? info() : setup()}
       </section>`;
@@ -420,6 +453,7 @@
       const t = S.g.turnState;
       return `<section class="pass center" style="--seat:${SEATS[S.g.turn]}">
         <p class="floor">Floor ${p.floor} of ${S.g.floors}: ${needs(p.floor)}</p>
+        ${challenge()}
         <p>${t.started ? 'Paused. Still your turn,' : solo() ? 'Get ready,' : 'Pass the phone to'}</p>
         <h1>${esc(p.name)}</h1>
         <p class="hearts">${hearts(p.hearts)}</p>
@@ -443,7 +477,7 @@
         ${boardHTML()}
         <div class="scores">${g.players.map((p, i) =>
           `<div style="--seat:${SEATS[i]}" class="${p.hearts ? '' : 'out'}"><span>${esc(p.name)}</span><b>${p.total}</b></div>`).join('')}</div>
-        <div class="tools"><button data-act="menu">Menu</button><p>Floor ${me().floor}/${g.floors}${R.minimumFor(me().floor) ? `<br>needs ${R.minimumFor(me().floor)}+` : ''}</p>
+        <div class="tools"><button data-act="menu">Menu</button><p>${Dog('smug', true)}<span>Floor ${me().floor}/${g.floors}${R.minimumFor(me().floor) ? `<br>needs ${R.minimumFor(me().floor)}+` : ''}</span></p>
           <button data-act="hint" ${hinted ? 'disabled' : ''}>Hint</button></div>
       </section>`;
     },
@@ -470,11 +504,9 @@
       return `<section class="shop">
         <div class="turnbar" style="--seat:${SEATS[S.g.turn]}"><span class="who">${esc(p.name)}</span>
           <span class="hearts">${hearts(Math.max(0, p.hearts))}</span></div>
-        <p class="result ${score ? '' : 'fail'}">${score
-          ? `Match! +${score.total}${score.chips ? ` <small>(${score.chips} × ${+score.mult.toFixed(1)})</small>` : ''}`
-          : out ? 'Out of hearts' : 'Time’s up. You lose a heart.'}</p>
+        ${keeper(score)}
         ${mapHTML()}
-        ${stop ? '' : `<div class="row"><h2>Shop</h2><span class="price">${p.wallet} to spend</span></div>
+        ${stop ? '' : `<div class="row"><h2>Biscuit’s shop</h2><span class="price">${p.wallet} to spend</span></div>
           <div class="items">${items || '<p class="muted">Sold out.</p>'}</div>
           ${chips(p)}`}
         <div class="go">${stop ? '' : `<button data-act="reroll" ${p.wallet < S.g.shop.rerollCost ? 'disabled' : ''}>Restock (${S.g.shop.rerollCost})</button>`}
@@ -487,6 +519,7 @@
       if (solo()) {
         const p = S.g.players[0];
         return `<section class="center">
+          ${p.hearts > 0 ? host('shock', 'You beat me! Rematch?') : host('smug', 'The floors got you. Rematch?')}
           <h1>${p.hearts > 0 ? 'Run cleared!' : `Fell on floor ${p.floor}`}</h1>
           <div class="big">${p.total}</div>
           <p class="muted">${S.g.record ? 'New best for this setup' : `Best for this setup: ${S.g.best}`}</p>
@@ -497,7 +530,8 @@
       const ranked = S.g.players.slice().sort((a, b) => (b.hearts > 0) - (a.hearts > 0) || b.total - a.total);
       const tied = ranked.filter((p) => p.total === ranked[0].total && (p.hearts > 0) === (ranked[0].hearts > 0));
       return `<section class="center">
-        <h1>${tied.length > 1 ? `${tied.map((p) => esc(p.name)).join(' and ')} tie` : `${esc(ranked[0].name)} wins`}</h1>
+        ${host('happy', 'Good game, everyone. Rematch?')}
+        <h1>${tied.length > 1 ? (tied.length > 2 ? 'It’s a tie' : `${tied.map((p) => esc(p.name)).join(' and ')} tie`) : `${esc(ranked[0].name)} wins`}</h1>
         <ol class="ranks">${ranked.map((p) =>
           `<li style="--seat:${SEATS[S.g.players.indexOf(p)]}"><span>${esc(p.name)} ${p.hearts > 0 ? '' : '(out)'}</span><b>${p.total}</b></li>`).join('')}</ol>
         <button class="primary" data-act="menu">Play again</button>

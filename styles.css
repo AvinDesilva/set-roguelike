@@ -329,3 +329,34 @@ section > * { flex-shrink: 0; }
 @keyframes deal { from { opacity: 0; transform: translateY(18px) scale(0.7) rotate(-5deg); } }
 @keyframes jiggle { 25% { transform: scale(0.96) rotate(-4deg); } 55% { transform: scale(0.96) rotate(3deg); } 80% { transform: scale(0.96) rotate(-1deg); } }
 @media (prefers-reduced-motion: reduce) { .enter *, .enter > * { animation: none !important; } }
+
+/* Biscuit */
+.dog { flex: none; overflow: visible; }
+.dog-full { width: 92px; }
+.host { display: flex; align-items: center; gap: 8px; text-align: left; }
+.bubble { position: relative; flex: 1; background: var(--surface); border: 3px solid var(--peri); border-radius: 18px; padding: 6px 12px; color: var(--ink); line-height: 1.25; }
+.bubble::before { content: ""; position: absolute; left: -10px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: var(--surface); border-left: 3px solid var(--peri); border-bottom: 3px solid var(--peri); transform: rotate(45deg); }
+.host.bought .bubble { animation: thump 0.32s ease; }
+.dog-bob { animation: bob 2.4s ease-in-out infinite; }
+.dog .eyes { animation: blink 4s infinite; transform-origin: 100px 65px; }
+.dog .antenna { animation: sway 1.8s ease-in-out infinite; transform-origin: 48px 110px; }
+@keyframes bob { 50% { transform: translateY(5px); } }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes sway { 50% { transform: rotate(9deg); } }
+.menu h1 { display: flex; align-items: center; }
+.menu h1 .dog-face { width: 46px; margin-left: auto; height: 36px; }
+.tools p { display: flex; align-items: center; justify-content: center; gap: 4px; line-height: 1.2; }
+.tools .dog-face { width: 40px; }
+.shop .result { display: block; font-size: 19px; text-align: left; }
+.shop .bubble span { font-size: 13px; color: var(--muted); }
+.shop .dog-full { width: 70px; }
+@media (max-height: 620px) and (orientation: portrait) {
+  .dog-full { width: 66px; }
+  .shop .dog-full { width: 46px; }
+  .shop .bubble { padding: 2px 10px; }
+  .shop .result { font-size: 15px; }
+  .shop .bubble span { font-size: 11px; }
+  .menu h1 .dog-face { height: 28px; }
+  .bubble { font-size: 14px; }
+}
+@media (orientation: landscape) and (max-height: 520px) { .tools .dog-face { display: none; } }

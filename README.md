@@ -6,6 +6,10 @@ A roguelike card-matching game to play solo or pass around among up to five play
 
 Open `index.html` in a browser. There is nothing to build or install.
 
+## Biscuit
+
+Biscuit, a small dog in a robot walker, sets each floor's challenge and runs the shop. The art is in `dog.js`.
+
 ## Rules
 
 - A run lasts 8, 12 or 16 floors. Players take turns, each climbing their own map.
