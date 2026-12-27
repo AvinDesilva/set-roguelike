@@ -5,6 +5,7 @@
   const { CONFIG } = R;
   const KEY = 'shape-triples-rogue-v1';
   const app = document.getElementById('app');
+  const { Online, Friends } = window;
   // Deep player tiles, one per seat.
   const SEATS = ['#f4a9bb', '#f5d584', '#9fe3bf', '#a9bdfa', '#d3b8f5'];
 
@@ -75,6 +76,8 @@
     ask = null;
     S.g = {
       mode: S.mode, secs: S.secs, floors: S.floors, turn: 0, over: false,
+      // Only a solo run counts for an account, and only the one signed in when it began.
+      account: S.count === 1 && Online.ready ? Online.user()?.id : null,
       players: Array.from({ length: S.count }, (_, i) => ({
         name: nameOf(i), hearts: CONFIG.hearts, total: 0, wallet: 0, upgrades: {},
         floor: 1, path: [], done: false,
@@ -334,11 +337,25 @@
         g.record = g.players[0].total > before;
         g.best = Math.max(before, g.players[0].total);
         S.best = { ...S.best, [bestKey()]: g.best };
+        post(g);
       }
       return go('over');
     }
     g.turn = next;
     prepare();
+  }
+
+  // Sends a finished solo run to the player's account. It waits on the phone if it can't go yet.
+  function post(g) {
+    const user = g.account && Online.user();
+    if (!user || user.id !== g.account) return;
+    g.saved = 'Saving to your account…';
+    const p = g.players[0];
+    Online.submit({ floors: g.floors, mode: g.mode, secs: g.secs, score: p.total, cleared: p.hearts > 0 })
+      .then((sent) => {
+        g.saved = sent ? `Saved for ${user.name}` : 'Not sent yet. It will go when you’re back online.';
+        if (S.g === g && view === 'over') go('over');
+      });
   }
 
   // The floors a player may move to: the next one, or the one after it to skip.
@@ -712,13 +729,14 @@
 
   const screens = {
     menu() {
-      const tabs = `<div class="tabs">${[['setup', 'New game'], ['info', 'How to play']].map(([v, label]) =>
+      const pages = [['setup', 'New game'], ...(Friends.ready ? [['friends', 'Friends']] : []), ['info', 'How to play']];
+      const tabs = `<div class="tabs">${pages.map(([v, label]) =>
         `<button data-act="tab" data-v="${v}" aria-pressed="${tab === v}">${label}</button>`).join('')}</div>`;
       return `<section class="menu">
         <header class="title"><h1>Terino</h1>${Dog(quip ? 'happy' : 'smug', true)}
-          <div class="bubble" role="status">${tab === 'info' ? 'Read up. I won’t go easy.' : quip || 'Who’s brave enough to climb?'}</div></header>
+          <div class="bubble" role="status">${tab === 'info' ? 'Read up. I won’t go easy.' : tab === 'friends' ? Friends.quip() : quip || 'Who’s brave enough to climb?'}</div></header>
         ${tabs}
-        ${tab === 'info' ? info() : setup()}
+        ${tab === 'info' ? info() : tab === 'friends' ? Friends.html() : setup()}
       </section>`;
     },
 
@@ -808,6 +826,7 @@
           <h1>${p.hearts > 0 ? 'Run cleared!' : `Fell on floor ${p.floor}`}</h1>
           <div class="big">${p.total}</div>
           <p class="muted">${S.g.record ? 'New best for this setup' : `Best for this setup: ${S.g.best}`}</p>
+          ${S.g.saved ? `<p class="muted" role="status">${esc(S.g.saved)}</p>` : ''}
           ${charms(p)}
           <button class="primary" data-act="menu">Play again</button>
         </section>`;
@@ -845,7 +864,12 @@
 
   const actions = {
     charm: showTip,
-    tab(el) { tab = el.dataset.v; render(); },
+    tab(el) {
+      tab = el.dataset.v;
+      if (tab === 'friends') Friends.open(S, () => { if (view === 'menu' && tab === 'friends') render(); });
+      render();
+    },
+    ...Friends.actions,
     opt(el) {
       const { key, v } = el.dataset;
       S[key] = key === 'mode' ? v : +v;
@@ -883,10 +907,14 @@
     if (el && !el.disabled) actions[el.dataset.act](el);
   });
   app.addEventListener('input', (e) => {
+    Friends.input(e.target);
     if (e.target.dataset.name === undefined) return;
     S.names[+e.target.dataset.name] = e.target.value.trim();
     save();
   });
+  app.addEventListener('change', (e) => Friends.change(e.target));
+  app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.field) Friends.enter(e.target); });
+  window.addEventListener('online', () => Online.ready && Online.flush());
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
   function boot(data) {
@@ -908,6 +936,8 @@
     }
     view = 'menu';
     render();
+    // Sends any run that finished without a signal.
+    if (Online.ready) Online.flush();
   }
   const hot = window.claude?.hot;
   hot?.snapshot?.(() => S);

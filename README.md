@@ -12,6 +12,16 @@ The game is static files, so any static host can serve it. `amplify.jsonc` sets 
 
 Best scores and games in progress are saved in the browser, per web address.
 
+## Accounts and friends
+
+A player can make an account (username and password, no email), add friends by username and compare best solo scores for each setup. Pass-the-phone games are not counted. It needs a Supabase project:
+
+1. Run `supabase/schema.sql` in the project's SQL editor.
+2. Turn off "Confirm email" under Authentication > Providers > Email.
+3. Put the project URL and publishable key in `config.js`.
+
+With `config.js` empty the Friends tab is hidden. Scores are worked out on the phone, so someone determined could fake one. The database only limits them to a sensible range.
+
 ## Biscuit
 
 Biscuit, a little robot pup, sets each floor's challenge and runs the shop. The art is in `dog.js`.
@@ -34,10 +44,11 @@ Biscuit, a little robot pup, sets each floor's challenge and runs the shop. The 
 
 - `rules.js`: cards, matching, dealing, scoring, shop. Tuning numbers are in `CONFIG` and `UPGRADES`.
 - `game.js`: screens and turn flow.
+- `online.js`, `friends.js`: accounts and the Friends tab.
 - `CONFIG.previewDuringHandoff`: set to `true` to let the next player study their board while taking the phone.
 
 ## Test
 
 ```
-node --test tests/rules.test.js
+node --test tests/*.test.js
 ```
