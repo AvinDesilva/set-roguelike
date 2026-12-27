@@ -8,7 +8,7 @@ Open `index.html` in a browser. There is nothing to build or install.
 
 ## Hosting
 
-The game is static files, so any static host can serve it. `wrangler.jsonc` sets it up for Cloudflare: connect this repository in the Cloudflare dashboard and deploy with `npx wrangler deploy`. `.assetsignore` lists what stays off the public site.
+The game is static files, so any static host can serve it. `amplify.jsonc` sets it up for AWS Amplify: connect this repository in the Amplify console and every push to `main` deploys. The build copies the game's files into `dist`; new kinds of files (images, sounds) must be added to that copy command.
 
 Best scores and games in progress are saved in the browser, per web address.
 
