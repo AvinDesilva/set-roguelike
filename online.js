@@ -1,84 +1,74 @@
-// Accounts and scores over Supabase's REST API. No screens here, so it runs in Node tests too.
+// Accounts and scores on the app's Amplify backend. No screens here, so it runs in Node tests too.
 (function (root) {
   'use strict';
 
-  // Players pick a username, not an email. Supabase wants an address, so one is made up
+  // Players pick a username, not an email. Sign-in wants an address, so one is made up
   // under a name nobody can receive mail at. No mail is ever sent to it.
   const DOMAIN = 'players.set-roguelike.amplify.app';
-  const SESSION = 'terino-session';
+  const USER = 'terino-user';
   const PENDING = 'terino-pending';
   const NAME = /^[a-z0-9_]{3,14}$/;
+  const OFFLINE = 'Can’t reach the server. Check your connection.';
   const MESSAGES = {
-    invalid_credentials: 'Wrong username or password.',
-    user_already_exists: 'That username is taken.',
-    weak_password: 'Use a longer password.',
-    over_request_rate_limit: 'Too many tries. Wait a minute.',
+    INVALID_EMAIL_OR_PASSWORD: 'Wrong username or password.',
+    USER_ALREADY_EXISTS: 'That username is taken.',
+    USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'That username is taken.',
   };
 
-  function create({ url, key }, fetcher, storage) {
+  // `client` is the Amplify backend SDK's client, or null when there is no backend.
+  function create(client, storage) {
     const read = (k) => { try { return JSON.parse(storage.getItem(k)); } catch (e) { return null; } };
     const write = (k, v) => {
       try { v === null ? storage.removeItem(k) : storage.setItem(k, JSON.stringify(v)); } catch (e) { /* not kept */ }
     };
-    let session = read(SESSION);
-    let renewing = null;
+    // Who is signed in, kept here so screens can ask without waiting. The SDK keeps the session.
+    let user = client && read(USER);
     let sending = null;
+    const remember = (next) => { user = next; write(USER, next); };
 
-    async function call(path, body, token) {
+    // Runs one SDK call and turns every kind of failure into an Error with a plain message.
+    async function call(work) {
       let res;
+      try { res = await work(); } catch (e) { res = { error: e, status: e?.status }; }
+      if (!res?.error) return res?.data;
+      const { error } = res;
+      const status = res.status ?? error.status ?? 0;
+      const offline = !status || status >= 500 || status === 429;
+      const message = status === 429 ? 'Too many tries. Wait a minute.'
+        : offline ? OFFLINE : MESSAGES[error.code] || error.message || 'The server said no. Try again.';
+      throw Object.assign(new Error(message), { status, offline });
+    }
+
+    async function rpc(fn, args) {
+      if (!user) throw new Error('Sign in first.');
       try {
-        res = await fetcher(url + path, {
-          method: 'POST',
-          headers: { apikey: key, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-          body: JSON.stringify(body || {}),
-        });
+        return await call(() => client.rpc('terino_' + fn, args));
       } catch (e) {
-        throw Object.assign(new Error('Can’t reach the server. Check your connection.'), { offline: true });
+        // A session that has ended leaves the request as a visitor's, which is refused.
+        if (e.status === 401 || e.status === 403) {
+          const session = await call(() => client.auth.getSession()).catch(() => undefined);
+          if (session && !session.session) {
+            remember(null);
+            throw new Error('You were signed out. Sign in again.');
+          }
+        }
+        throw e;
       }
-      const text = await res.text();
-      let data = null;
-      try { data = text ? JSON.parse(text) : null; } catch (e) { /* not JSON */ }
-      if (res.ok) return data;
-      const message = MESSAGES[data?.error_code] || data?.msg || data?.message || 'The server said no. Try again.';
-      throw Object.assign(new Error(message), { status: res.status, offline: res.status >= 500 });
     }
 
-    function keep(data, name) {
-      session = {
-        id: data.user.id, name, access: data.access_token, refresh: data.refresh_token,
-        expires: Date.now() + data.expires_in * 1000,
-      };
-      write(SESSION, session);
-    }
-    function forget() {
-      session = null;
-      write(SESSION, null);
-    }
-
-    // A token about to run out is swapped first. Only one swap runs at a time.
-    async function token() {
-      if (!session) throw new Error('Sign in first.');
-      if (session.expires - Date.now() > 60000) return session.access;
-      const { name, refresh } = session;
-      renewing = renewing || call('/auth/v1/token?grant_type=refresh_token', { refresh_token: refresh })
-        .then((data) => keep(data, name))
-        .catch((e) => { if (!e.offline) forget(); throw e; })
-        .finally(() => (renewing = null));
-      await renewing;
-      return session.access;
-    }
-
-    const rpc = async (fn, args) => call('/rest/v1/rpc/terino_' + fn, args, await token());
-
-    async function enter(path, username, password) {
+    async function enter(how, username, password) {
       const name = String(username).trim().toLowerCase();
       if (!NAME.test(name)) throw new Error('Usernames are 3 to 14 letters, numbers or _.');
       if (password.length < 8) throw new Error('Passwords need 8 characters or more.');
-      const data = await call(path, { email: `${name}@${DOMAIN}`, password });
-      if (!data?.access_token) throw new Error('Sign-up is not switched on yet.');
-      keep(data, name);
+      const email = `${name}@${DOMAIN}`;
+      const data = await call(() => (how === 'signUp'
+        ? client.auth.signUp.email({ email, password, name })
+        : client.auth.signIn.email({ email, password })));
+      const id = data?.user?.id;
+      if (!id) throw new Error('The server said no. Try again.');
+      remember({ id, name });
       // Makes the player's row. Safe to repeat, so an interrupted sign-up heals on sign-in.
-      try { await rpc('join'); } catch (e) { forget(); throw e; }
+      try { await rpc('join'); } catch (e) { remember(null); throw e; }
       flush();
     }
 
@@ -87,14 +77,13 @@
       sending = sending || (async () => {
         for (;;) {
           const queue = read(PENDING) || [];
-          const run = session && queue.find((r) => r.player === session.id);
-          if (!run) return true;
+          const run = user && queue.find((r) => r.player === user.id);
+          if (!run) return !!user;
           const { player, ...args } = run;
           try {
             await rpc('submit', args);
           } catch (e) {
             // Kept for later, unless the server refused the run itself.
-            if (e.offline || !session) return false;
             if (e.status !== 400) return false;
           }
           const sent = JSON.stringify(run);
@@ -107,17 +96,16 @@
     }
 
     return {
-      ready: !!(url && key),
-      user: () => session && { id: session.id, name: session.name },
-      signUp: (name, password) => enter('/auth/v1/signup', name, password),
-      signIn: (name, password) => enter('/auth/v1/token?grant_type=password', name, password),
+      ready: !!client,
+      user: () => user && { ...user },
+      signUp: (name, password) => enter('signUp', name, password),
+      signIn: (name, password) => enter('signIn', name, password),
       async signOut() {
-        const access = session?.access;
-        forget();
-        if (access) await call('/auth/v1/logout?scope=local', {}, access).catch(() => {});
+        remember(null);
+        await call(() => client.auth.signOut()).catch(() => {});
       },
       submit(run) {
-        write(PENDING, (read(PENDING) || []).concat({ player: session.id, ...run }).slice(-50));
+        write(PENDING, (read(PENDING) || []).concat({ player: user.id, ...run }).slice(-50));
         // A send already under way may have looked at the queue before this run joined it.
         return Promise.resolve(sending).then(flush);
       },
@@ -130,6 +118,12 @@
     };
   }
 
+  // The build writes config.js and copies the SDK. Without them, accounts stay hidden.
+  function connect({ url, key } = {}) {
+    if (!url || !key || !root.amplifygen3) return null;
+    return root.amplifygen3.createClient(url, key);
+  }
+
   if (typeof module !== 'undefined') module.exports = { create, DOMAIN };
-  else root.Online = create(root.TERINO_BACKEND || {}, (...a) => root.fetch(...a), root.localStorage);
+  else root.Online = create(connect(root.TERINO_BACKEND), root.localStorage);
 })(this);

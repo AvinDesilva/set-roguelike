@@ -8,19 +8,22 @@ Open `index.html` in a browser. There is nothing to build or install.
 
 ## Hosting
 
-The game is static files, so any static host can serve it. `amplify.jsonc` sets it up for AWS Amplify: connect this repository in the Amplify console and every push to `main` deploys. The build copies the game's files into `dist`; new kinds of files (images, sounds) must be added to that copy command.
+The game is static files, so any static host can serve it. `amplify.jsonc` sets it up for AWS Amplify: connect this repository in the Amplify console and every push to `main` deploys. `build.sh` copies the game's files into `dist`; new kinds of files (images, sounds) must be added to it.
 
 Best scores and games in progress are saved in the browser, per web address.
 
 ## Accounts and friends
 
-A player can make an account (username and password, no email), add friends by username and compare best solo scores for each setup. Pass-the-phone games are not counted. It needs a Supabase project:
+A player can make an account (username and password, no email), add friends by username and compare best solo scores for each setup. Pass-the-phone games are not counted. It runs on the app's Amplify backend: sign-in is set up in `amplify.jsonc`, and the tables and their access rules are in `migrations/`, which each deployment applies. A migration that has run can't be edited, so changes go in a new file.
 
-1. Run `supabase/schema.sql` in the project's SQL editor.
-2. Turn off "Confirm email" under Authentication > Providers > Email.
-3. Put the project URL and publishable key in `config.js`.
+The backend has to be added to the Amplify app once:
 
-With `config.js` empty the Friends tab is hidden. Scores are worked out on the phone, so someone determined could fake one. The database only limits them to a sensible range.
+```
+aws amplifygen3 env edit --app set-roguelike --env preview --deploy-on-fork-pull-request disable
+aws amplifygen3 app edit --app set-roguelike --backend add
+```
+
+Until then the Friends tab is hidden. On the free plan Amplify pauses a backend nobody has used for 7 days; `aws amplifygen3 backend resume --app set-roguelike` wakes it. Scores are worked out on the phone, so someone determined could fake one. The database only limits them to a sensible range.
 
 ## Biscuit
 

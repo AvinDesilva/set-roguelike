@@ -1,20 +1,18 @@
--- Terino's accounts, friends and best scores. Safe to run in a project shared with another
--- app: everything is named terino_*, and nothing outside those names is touched.
+-- Terino's accounts, friends and best scores. Amplify applies this on each deploy; once it
+-- has run, change things with a new file in this folder, never by editing this one.
 --
--- The tables are closed to the API. The only way in is the functions below, each of which
--- works from the signed-in player's own id.
--- Also needed once, in the dashboard: Authentication > Providers > Email > turn off
--- "Confirm email" (usernames stand in for addresses, so there is nothing to confirm).
+-- The tables are closed to the data API. The only way in is the functions below, each of
+-- which works from the signed-in player's own id.
 
 create table public.terino_players (
-  id uuid primary key references auth.users on delete cascade,
+  id text primary key references auth."user"(id) on delete cascade,
   name text not null unique check (name ~ '^[a-z0-9_]{3,14}$')
 );
 
 -- `sender` asked; `receiver` has said yes once `accepted` is true.
 create table public.terino_friends (
-  sender uuid not null references public.terino_players on delete cascade,
-  receiver uuid not null references public.terino_players on delete cascade,
+  sender text not null references public.terino_players on delete cascade,
+  receiver text not null references public.terino_players on delete cascade,
   accepted boolean not null default false,
   primary key (sender, receiver),
   check (sender <> receiver)
@@ -24,7 +22,7 @@ create unique index terino_friends_pair on public.terino_friends (least(sender, 
 
 -- One best solo run per player per setup. The score cap is far above real play.
 create table public.terino_scores (
-  player uuid not null references public.terino_players on delete cascade,
+  player text not null references public.terino_players on delete cascade,
   floors smallint not null check (floors in (8, 12, 16)),
   mode text not null check (mode in ('classic', 'strict')),
   secs smallint not null check (secs in (30, 60, 90)),
@@ -41,9 +39,9 @@ revoke all on public.terino_players, public.terino_friends, public.terino_scores
 create function public.terino_join() returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  address text := auth.jwt() ->> 'email';
+  address text := (select u.email from auth."user" u where u.id = auth.uid());
 begin
-  if split_part(address, '@', 2) <> 'players.set-roguelike.amplify.app' then
+  if split_part(address, '@', 2) is distinct from 'players.set-roguelike.amplify.app' then
     raise exception 'Not a Terino account.';
   end if;
   insert into public.terino_players (id, name) values (auth.uid(), split_part(address, '@', 1))
@@ -72,7 +70,7 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- state: 'friend', 'asked' (they want to add you) or 'sent' (waiting on them).
-create function public.terino_friends() returns table (id uuid, name text, state text)
+create function public.terino_friends() returns table (id text, name text, state text)
 language sql stable security definer set search_path = '' as $$
   select p.id, p.name, case when f.accepted then 'friend' when f.receiver = auth.uid() then 'asked' else 'sent' end
   from public.terino_friends f
@@ -85,7 +83,7 @@ $$;
 create function public.terino_add(name text) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
-  other uuid;
+  other text;
   done boolean;
 begin
   select p.id into other from public.terino_players p where p.name = terino_add.name;
@@ -101,13 +99,13 @@ begin
   return case when done then 'friend' else 'sent' end;
 end $$;
 
-create function public.terino_accept(other uuid) returns void
+create function public.terino_accept(other text) returns void
 language sql security definer set search_path = '' as $$
   update public.terino_friends set accepted = true where sender = $1 and receiver = auth.uid();
 $$;
 
 -- Declines, cancels or unfriends.
-create function public.terino_remove(other uuid) returns void
+create function public.terino_remove(other text) returns void
 language sql security definer set search_path = '' as $$
   delete from public.terino_friends
   where (sender = auth.uid() and receiver = $1) or (receiver = auth.uid() and sender = $1);
@@ -115,7 +113,7 @@ $$;
 
 revoke execute on function public.terino_join(), public.terino_submit(int, text, int, int, boolean),
   public.terino_board(int, text, int), public.terino_friends(), public.terino_add(text),
-  public.terino_accept(uuid), public.terino_remove(uuid) from public, anon;
+  public.terino_accept(text), public.terino_remove(text) from public, anon;
 grant execute on function public.terino_join(), public.terino_submit(int, text, int, int, boolean),
   public.terino_board(int, text, int), public.terino_friends(), public.terino_add(text),
-  public.terino_accept(uuid), public.terino_remove(uuid) to authenticated;
+  public.terino_accept(text), public.terino_remove(text) to authenticated;

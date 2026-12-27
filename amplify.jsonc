@@ -1,10 +1,19 @@
 {
   "name": "terino",
-  // Nothing to compile: the build copies only the game's own files into dist,
-  // so the README and tests stay off the public site.
+  "env": { "production": {}, "preview": {} },
+  // Nothing to compile: the build copies the game's own files into dist, so the README,
+  // tests and migrations stay off the public site. It adds the backend's client SDK, and
+  // writes config.js from the address and public key Amplify hands the build.
   "deploy": {
-    "install": "echo 'Nothing to install'",
-    "build": "rm -rf dist && mkdir dist && cp index.html *.js *.css dist/",
+    "install": "npm ci",
+    "build": "sh build.sh",
     "output_directory": "dist"
+  },
+  // Sign-in and the database for accounts. Tables and access rules are in migrations/.
+  "backend": {
+    "auth": {
+      "appName": "Terino",
+      "emailAndPassword": { "enabled": true, "minPasswordLength": 8 }
+    }
   }
 }
