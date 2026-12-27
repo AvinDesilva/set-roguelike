@@ -143,33 +143,37 @@
   const UPGRADES = [];
   const add = (u) => UPGRADES.push({ max: 3, ...u });
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
+  // Each charm is a piece of pet gear from the future. Ids stay plain for saved games.
+  const DYES = { red: 'Laser dot', blue: 'Plasma frisbee', gold: 'Quantum kibble' };
+  const TAGS = { circle: 'Hover ball', square: 'Warp box', triangle: 'Cyber cheese', star: 'Star treat', hexagon: 'Nano honeycomb' };
+  const POLISH = { solid: 'Chrome bone', striped: 'Neon yarn', outlined: 'Bubble ring' };
   for (const color of COLORS)
     add({ id: 'color-' + color, kind: 'card', attr: 'color', value: color, per: 3, price: 60,
-      name: cap(color) + ' dye', text: `+3 chips for every ${color} card in your match.` });
+      name: DYES[color], text: `+3 chips for every ${color} card in your match.` });
   for (const shape of BASE_SHAPES.concat(EXTRA_SHAPES))
     add({ id: 'shape-' + shape, kind: 'card', attr: 'shape', value: shape, per: 3, price: 60,
       needs: EXTRA_SHAPES.includes(shape) ? 'unlock-' + shape : null,
-      name: cap(shape) + ' tag', text: `+3 chips for every ${shape} card in your match.` });
+      name: TAGS[shape], text: `+3 chips for every ${shape} card in your match.` });
   for (const fill of FILLS)
     add({ id: 'fill-' + fill, kind: 'card', attr: 'fill', value: fill, per: 2, price: 48,
-      name: cap(fill) + ' polish', text: `+2 chips for every ${fill} card in your match.` });
+      name: POLISH[fill], text: `+2 chips for every ${fill} card in your match.` });
   // classicOnly: in the all-different rule these would be impossible or automatic.
   const combo = (id, name, mult, price, text, test, classicOnly) =>
     add({ id, kind: 'combo', name, mult, price, text, test, classicOnly });
-  combo('prism', 'Prism', 1, 70, 'Three different colors: +1 mult.', (s) => !same(s, 'color'), true);
-  combo('onehue', 'One hue', 2, 70, 'Three cards of one color: +2 mult.', (s) => same(s, 'color'), true);
-  combo('menagerie', 'Menagerie', 1, 70, 'Three different shapes: +1 mult.', (s) => !same(s, 'shape'), true);
-  combo('echo', 'Echo', 2, 70, 'Three cards of one shape: +2 mult.', (s) => same(s, 'shape'), true);
-  combo('ladder', 'Ladder', 1, 70, 'Cards showing 1, 2 and 3: +1 mult.', (s) => !same(s, 'count'), true);
-  add({ id: 'spectrum', kind: 'combo', name: 'Full spectrum', times: 0.5, price: 110,
+  combo('prism', 'Holo feathers', 1, 70, 'Three different colors: +1 mult.', (s) => !same(s, 'color'), true);
+  combo('onehue', 'Chameleon chip', 2, 70, 'Three cards of one color: +2 mult.', (s) => same(s, 'color'), true);
+  combo('menagerie', 'Treat dispenser', 1, 70, 'Three different shapes: +1 mult.', (s) => !same(s, 'shape'), true);
+  combo('echo', 'Sonar squeaker', 2, 70, 'Three cards of one shape: +2 mult.', (s) => same(s, 'shape'), true);
+  combo('ladder', 'Anti-grav cat tree', 1, 70, 'Cards showing 1, 2 and 3: +1 mult.', (s) => !same(s, 'count'), true);
+  add({ id: 'spectrum', kind: 'combo', name: 'Galaxy aquarium', times: 0.5, price: 110,
     text: 'All four traits different: ×1.5 mult.',
     test: (s) => ATTRS.every((k) => new Set(s.map((c) => c[k])).size === 3) });
   for (const shape of EXTRA_SHAPES)
     add({ id: 'unlock-' + shape, kind: 'unlock', value: shape, price: 85, max: 1,
-      name: 'New shape: ' + shape, text: `${cap(shape)}s join your boards, +3 chips each. Matches get harder to spot.` });
-  add({ id: 'hourglass', kind: 'tool', price: 70, name: 'Hourglass', text: '+8 seconds on every turn.' });
-  add({ id: 'lantern', kind: 'tool', price: 60, max: 1, name: 'Lantern', text: 'Your hint lights two cards instead of one.' });
-  add({ id: 'heart', kind: 'heart', price: 95, max: 99, name: 'Spare heart', text: 'Win back a lost heart.' });
+      name: shape === 'star' ? 'Star beacon' : 'Hive beacon', text: `${cap(shape)}s join your boards, +3 chips each. Matches get harder to spot.` });
+  add({ id: 'hourglass', kind: 'tool', price: 70, name: 'Stasis nap pod', text: '+8 seconds on every turn.' });
+  add({ id: 'lantern', kind: 'tool', price: 60, max: 1, name: 'Firefly drone', text: 'Your hint lights two cards instead of one.' });
+  add({ id: 'heart', kind: 'heart', price: 95, max: 99, name: 'Belly-rub bot', text: 'Win back a lost heart.' });
 
   const upgradeById = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
 

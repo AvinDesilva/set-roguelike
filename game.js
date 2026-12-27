@@ -504,21 +504,65 @@
   // ---------- charms ----------
   const icon = (body) => `<svg viewBox="0 0 40 40" class="icon" aria-hidden="true">${body}</svg>`;
   const dot = (x, y, color, r = 6) => `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--${color})"/>`;
+  // Icons are drawn on a 40 by 40 grid. Each shows the color, shape or fill it boosts.
+  const fill = (color, d) => `<path d="${d}" fill="var(--${color})"/>`;
+  const stroke = (color, d, width = 3) =>
+    `<path d="${d}" fill="none" stroke="var(--${color})" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const navy = (d, width) => stroke('bg', d, width);
+  const BONE = 'M11 15a5 5 0 1 1 5-6 5 5 0 0 1 1 7l8 8a5 5 0 0 1 7 1 5 5 0 1 1-6 5 5 5 0 1 1-5-6l-8-8a5 5 0 0 1-2-1z';
+  // A short mast with signal rings, broadcasting the shape it unlocks.
+  const beacon = (shape) => fill('peri', 'M13 37l4-13h6l4 13z') + fill(shape.color, shape.d)
+    + stroke('peri', 'M9 5q-5 8 0 16M31 5q5 8 0 16');
   const ICONS = {
-    prism: icon(dot(20, 10, 'red') + dot(10, 28, 'blue') + dot(30, 28, 'gold')),
-    onehue: icon(dot(20, 10, 'blue') + dot(10, 28, 'blue') + dot(30, 28, 'blue')),
-    menagerie: icon('<g fill="none" stroke="var(--peri)" stroke-width="3" stroke-linejoin="round"><circle cx="20" cy="10" r="7"/><path d="M4 23h13v13H4zM30 22l8 14H22z"/></g>'),
-    echo: icon('<g fill="var(--peri)"><path d="M3 15h10v10H3zM15 15h10v10H15zM27 15h10v10H27z"/></g>'),
-    ladder: icon('<g fill="var(--gold)"><rect x="4" y="25" width="9" height="11" rx="2"/><rect x="16" y="15" width="9" height="21" rx="2"/><rect x="28" y="4" width="9" height="32" rx="2"/></g>'),
-    spectrum: icon('<path d="M20 2l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" fill="var(--gold)"/>' + dot(20, 20, 'red', 5)),
-    hourglass: icon('<path d="M10 5h20L22 20l8 15H10l8-15z" fill="none" stroke="var(--gold)" stroke-width="3" stroke-linejoin="round"/><path d="M15 32l5-7 5 7z" fill="var(--gold)"/>'),
-    lantern: icon('<path d="M15 9a5 5 0 0 1 10 0M11 11h18M13 34h14" fill="none" stroke="var(--peri)" stroke-width="3" stroke-linecap="round"/><rect x="12" y="13" width="16" height="19" rx="5" fill="var(--gold)"/>'),
-    heart: icon('<path d="M20 35C-6 18 8 0 20 12 32 0 46 18 20 35z" fill="var(--red)"/>'),
+    // Laser pointer and the dot every cat chases.
+    'color-red': icon(fill('muted', 'M3 30l14-14 7 7-14 14z') + stroke('red', 'M22 18l5-5', 2)
+      + dot(31, 9, 'red', 6) + stroke('red', 'M31 19v3M21 9h-3M38 16l1 1', 2)),
+    'color-blue': icon('<ellipse cx="22" cy="17" rx="16" ry="9" fill="var(--blue)"/><ellipse cx="22" cy="16" rx="8" ry="3.5" fill="none" stroke="var(--bg)" stroke-width="2"/>'
+      + stroke('blue', 'M4 29h12M10 35h14')),
+    // Glowing pellets in a pet bowl.
+    'color-gold': icon(dot(13, 17, 'gold', 5) + dot(21, 13, 'gold', 5) + dot(28, 18, 'gold', 5)
+      + fill('peri', 'M5 22h30l-4 13H9z') + stroke('gold', 'M20 2v3M8 6l2 3M32 6l-2 3', 2)),
+    'shape-circle': icon(dot(20, 16, 'gold', 13) + navy('M8 16h24', 2.5) + dot(20, 16, 'bg', 3)
+      + stroke('peri', 'M10 34q10 5 20 0M15 37q5 2 10 0', 2.5)),
+    'shape-square': icon(fill('gold', 'M7 15h26v22H7z') + fill('gold', 'M7 15L2 7h13l5 8zM33 15l5-8H25l-5 8z')
+      + fill('bg', 'M12 22l4 3h8l4-3v9H12z') + dot(17, 27, 'gold', 1.6) + dot(23, 27, 'gold', 1.6)),
+    'shape-triangle': icon(fill('gold', 'M20 4l17 30H3z') + dot(20, 18, 'bg', 3) + dot(14, 29, 'bg', 3.5) + dot(26, 28, 'bg', 2.5)),
+    'shape-star': icon(fill('gold', 'M20 2l5 11 12 2-9 9 3 13-11-7-11 7 3-13-9-9 12-2z') + dot(16, 20, 'bg', 1.8) + dot(24, 20, 'bg', 1.8)
+      + navy('M17 25q3 2 6 0', 1.8)),
+    'shape-hexagon': icon(fill('gold', 'M13 3l9 5v10l-9 5-9-5V8zM29 10l8 5v9l-8 5-9-5v-9zM16 23l8 5v7l-8 4-8-4v-7z')
+      + navy('M13 3l9 5v10l-9 5-9-5V8zM29 10l8 5v9l-8 5-9-5v-9z', 2)),
+    'fill-solid': icon(fill('blue', BONE) + stroke('ink', 'M16 15l8 8', 2)),
+    'fill-striped': icon(dot(18, 18, 'blue', 15) + navy('M8 8q10 8 9 26M17 4q10 9 10 27M25 6q7 8 7 19', 2.5)
+      + stroke('blue', 'M28 29q2 9 10 6', 2.5)),
+    'fill-outlined': icon('<circle cx="18" cy="22" r="13" fill="none" stroke="var(--blue)" stroke-width="3.5"/>'
+      + '<circle cx="32" cy="8" r="5" fill="none" stroke="var(--blue)" stroke-width="2.5"/>' + stroke('ink', 'M10 20q1-6 7-7', 2)),
+    // A wand toy with one feather of each color.
+    prism: icon(stroke('muted', 'M20 38V25') + fill('red', 'M19 25Q2 22 4 7q14 3 15 18z') + fill('blue', 'M20 24q-9-12 0-22 9 10 0 22z')
+      + fill('gold', 'M21 25q1-15 15-18 2 15-15 18z')),
+    onehue: icon(fill('blue', 'M10 10h20v20H10z') + stroke('blue', 'M15 3v6M25 3v6M15 31v6M25 31v6M3 15h6M3 25h6M31 15h6M31 25h6')
+      + '<circle cx="20" cy="20" r="6" fill="var(--bg)"/>' + dot(20, 20, 'blue', 2.5)),
+    menagerie: icon(fill('peri', 'M9 3h22v24H9z') + dot(15, 11, 'bg', 3.5) + fill('bg', 'M21 8h7v7h-7zM20 17l5 8H15z')
+      + fill('gold', 'M6 30h28l-3 8H9z')),
+    // A squeaky mouse sending out rings.
+    echo: icon(fill('peri', 'M3 27q0-12 14-12t12 12z') + dot(11, 15, 'peri', 5) + dot(22, 24, 'bg', 1.8)
+      + stroke('peri', 'M5 27q-4 8 8 8', 2) + stroke('gold', 'M30 17q4 5 0 10M34 13q7 9 0 18', 2.5)),
+    ladder: icon(stroke('muted', 'M20 6v27') + stroke('gold', 'M5 31h13M22 21h13M8 11h13', 5) + dot(27, 15, 'peri', 4)
+      + stroke('peri', 'M9 37h22')),
+    spectrum: icon('<rect x="3" y="7" width="34" height="28" rx="8" fill="none" stroke="var(--peri)" stroke-width="3"/>'
+      + fill('gold', 'M10 21q7-9 15 0-8 9-15 0zM23 21l8-6v12z') + dot(15, 20, 'bg', 1.6) + dot(10, 30, 'red', 2.5)
+      + dot(30, 13, 'blue', 2.5) + stroke('peri', 'M10 3h20')),
+    // A sleeping cat under a glass dome.
+    hourglass: icon(stroke('blue', 'M5 30v-9a15 15 0 0 1 30 0v9') + fill('gold', 'M10 30q0-12 11-11 10 1 10 11z')
+      + fill('gold', 'M9 23l1-8 5 4 5-3 1 8z') + navy('M11 23h3M17 23h2', 1.6) + fill('peri', 'M3 30h34v7H3z')),
+    lantern: icon('<g fill="var(--blue)" opacity="0.8"><ellipse cx="10" cy="14" rx="9" ry="5" transform="rotate(30 10 14)"/><ellipse cx="30" cy="14" rx="9" ry="5" transform="rotate(-30 30 14)"/></g>'
+      + dot(20, 16, 'peri', 6) + '<ellipse cx="20" cy="28" rx="8" ry="9" fill="var(--gold)"/>' + stroke('peri', 'M17 11l-3-7M23 11l3-7', 2)),
+    // A robot hand bringing a heart.
+    heart: icon(fill('red', 'M20 25C1 13 12-1 20 9c8-10 19 4 0 16z') + stroke('peri', 'M5 28q6 9 15 6l13-6', 5)
+      + stroke('peri', 'M5 28v-4', 4)),
+    'unlock-star': icon(beacon({ color: 'gold', d: 'M20 2l3 7 8 1-6 6 2 8-7-4-7 4 2-8-6-6 8-1z' })),
+    'unlock-hexagon': icon(beacon({ color: 'gold', d: 'M20 3l10 6v11l-10 6-10-6V9z' })),
   };
-  const art = (u) => ICONS[u.id]
-    || (u.attr === 'color' ? icon(`<path d="M20 3C28 15 32 20 32 26a12 12 0 0 1-24 0c0-6 4-11 12-23z" fill="var(--${u.value})"/>`)
-      : u.attr === 'fill' ? glyph('circle', 'blue', u.value)
-      : glyph(u.value, 'gold', u.kind === 'unlock' ? 'striped' : 'solid'));
+  const art = (u) => ICONS[u.id];
 
   // Everything bought is a charm: an icon the owner can tap to read, and sell in the shop.
   function charms(p, chewed) {
