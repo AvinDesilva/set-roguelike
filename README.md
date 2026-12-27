@@ -1,6 +1,6 @@
-# Shape triples: roguelike
+# Terino
 
-A card-matching game to play solo or pass around among up to five players. Each player gets a fresh, timed board, finds one match, and spends the points in their own shop.
+A roguelike card-matching game to play solo or pass around among up to five players. Each player gets a fresh, timed board, finds one match, and spends the points in their own shop.
 
 ## Play
 

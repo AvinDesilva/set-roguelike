@@ -304,7 +304,7 @@
       const tabs = `<div class="tabs">${[['setup', 'New game'], ['info', 'How to play']].map(([v, label]) =>
         `<button data-act="tab" data-v="${v}" aria-pressed="${tab === v}">${label}</button>`).join('')}</div>`;
       return `<section class="menu">
-        <h1>Shape triples<small>roguelike</small></h1>
+        <h1>Terino<small>roguelike</small></h1>
         ${tabs}
         ${tab === 'info' ? info() : setup()}
       </section>`;
