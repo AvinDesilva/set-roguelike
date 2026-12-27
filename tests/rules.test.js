@@ -47,6 +47,7 @@ test('shop only offers what a player can use', () => {
 });
 
 test('the clock tightens with depth but never below the floor', () => {
+  assert.strictEqual(R.turnSeconds(90, 1, {}), 90);
   assert.strictEqual(R.turnSeconds(30, 1, {}), 30);
   assert.strictEqual(R.turnSeconds(30, 4, {}), 27);
   assert.strictEqual(R.turnSeconds(15, 16, { hourglass: 1 }), 18);

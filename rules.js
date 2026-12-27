@@ -3,7 +3,7 @@
   'use strict';
 
   const CONFIG = {
-    hearts: 3,
+    hearts: 4,
     boardSize: 12,
     minSets: 3,
     // The clock loses this many seconds every `floorsPerSqueeze` floors.

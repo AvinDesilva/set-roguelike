@@ -10,7 +10,7 @@
 
   let S = {
     names: ['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5'],
-    count: 2, mode: 'classic', secs: 30, floors: 12, g: null,
+    count: 2, mode: 'classic', secs: 90, floors: 12, g: null, settings: 2,
   };
   let view = 'menu'; // menu | pass | turn | shop | over
   let sel = [], hints = [], hinted = false, busy = false;
@@ -237,7 +237,7 @@
         <p class="muted">${S.mode === 'classic'
           ? 'Number, shape, color and fill must each be all the same or all different.'
           : 'Number, shape and color must all be different on the three cards. Fill doesn’t matter.'}</p>
-        <fieldset><legend>Seconds per turn</legend>${seg('secs', [[15, '15'], [30, '30'], [60, '60']])}</fieldset>
+        <fieldset><legend>Seconds per turn</legend>${seg('secs', [[30, '30'], [60, '60'], [90, '90']])}</fieldset>
         <fieldset><legend>Run length</legend>${seg('floors', [[8, '8 floors'], [12, '12 floors'], [16, '16 floors']])}</fieldset>
         <div class="go">
           ${g && !g.over ? '<button class="primary" data-act="resume">Resume game</button>' : ''}
@@ -392,7 +392,8 @@
     if (!d?.names) {
       try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; }
     }
-    if (d?.names) S = { ...S, ...d };
+    // Settings saved under the old 30 second default move to the new one.
+    if (d?.names) S = { ...S, ...d, ...(d.settings === 2 ? {} : { secs: 90, settings: 2 }) };
     view = 'menu';
     render();
   }

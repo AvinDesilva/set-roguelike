@@ -9,7 +9,7 @@ Open `index.html` in a browser. There is nothing to build or install.
 ## Rules
 
 - A run lasts 8, 12 or 16 floors. On each floor every player takes one turn.
-- Miss the clock and you lose a heart. Three misses and you are out.
+- Miss the clock and you lose a heart. Four misses and you are out.
 - The clock loses 3 seconds every 3 floors (never below 10, before upgrades).
 - A match scores 10, plus 3 per trait that differs, plus card bonuses, times combo multipliers.
 - Shop: color dyes, shape charms, fill polishes, combos, two new shapes (star, hexagon), hourglass, lantern, spare heart.
