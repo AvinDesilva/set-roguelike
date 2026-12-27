@@ -15,6 +15,7 @@
   let view = 'menu'; // menu | pass | turn | shop | over
   let sel = [], hints = [], hinted = false, busy = false;
   let tab = 'setup'; // setup | info, on the menu
+  let quip = ''; // Biscuit's reaction to the last setup choice
   let due = 0, ticker = 0, toastTimer = 0, redraw = 0;
 
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* play unsaved */ } };
@@ -58,14 +59,6 @@
       else if (hints.includes(i)) el.classList.add('hint');
       el.querySelector('input').checked = on;
     });
-  }
-
-  function chips(p) {
-    const owned = Object.entries(p.upgrades).filter(([, l]) => l);
-    return owned.length
-      ? `<ul class="chips">${owned.map(([id, l]) =>
-        `<li>${esc(R.upgradeById[id].name)}${l > 1 ? ' ×' + l : ''}</li>`).join('')}</ul>`
-      : '<p class="muted">No upgrades yet.</p>';
   }
 
   // ---------- flow ----------
@@ -204,6 +197,10 @@
       let beat = 480;
       await wait(350);
       for (const step of score.steps) {
+        step.ids?.forEach((id) => {
+          const charm = app.querySelector(`.play .charm[data-id="${id}"]`);
+          if (charm) { charm.scrollIntoView({ block: 'nearest', inline: 'nearest' }); bump(charm); }
+        });
         label.textContent = step.chips ? `${step.label} +${step.chips} chips` : step.label;
         if (step.chips) {
           chips += step.chips;
@@ -408,6 +405,70 @@
     return host(mood, `${result}<span>${says}</span>`, S.g.last.bought ? 'bought' : '');
   }
 
+  const QUIPS = {
+    count: {
+      1: 'Just you and me? I like those odds.', 2: 'A duel. Loser fetches.', 3: 'Three noses. Let’s see them work.',
+      4: 'A whole pack. I’ll allow it.', 5: 'Five humans. I’ll need more treats.',
+    },
+    mode: { classic: 'Classic: all same or all different.', strict: 'All different? Picky. I respect it.' },
+    secs: { 30: '30 seconds? Bold pup.', 60: 'A minute. Fair enough.', 90: '90 seconds. Time to overthink.' },
+    floors: { 8: 'A quick walk, then.', 12: 'A proper walk. Good.', 16: 'The long walk. Bring snacks.' },
+  };
+
+  // ---------- charms ----------
+  const icon = (body) => `<svg viewBox="0 0 40 40" class="icon" aria-hidden="true">${body}</svg>`;
+  const dot = (x, y, color, r = 6) => `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--${color})"/>`;
+  const ICONS = {
+    prism: icon(dot(20, 10, 'red') + dot(10, 28, 'blue') + dot(30, 28, 'gold')),
+    onehue: icon(dot(20, 10, 'blue') + dot(10, 28, 'blue') + dot(30, 28, 'blue')),
+    menagerie: icon('<g fill="none" stroke="var(--peri)" stroke-width="3" stroke-linejoin="round"><circle cx="20" cy="10" r="7"/><path d="M4 23h13v13H4zM30 22l8 14H22z"/></g>'),
+    echo: icon('<g fill="var(--peri)"><path d="M3 15h10v10H3zM15 15h10v10H15zM27 15h10v10H27z"/></g>'),
+    ladder: icon('<g fill="var(--gold)"><rect x="4" y="25" width="9" height="11" rx="2"/><rect x="16" y="15" width="9" height="21" rx="2"/><rect x="28" y="4" width="9" height="32" rx="2"/></g>'),
+    spectrum: icon('<path d="M20 2l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" fill="var(--gold)"/>' + dot(20, 20, 'red', 5)),
+    hourglass: icon('<path d="M10 5h20L22 20l8 15H10l8-15z" fill="none" stroke="var(--gold)" stroke-width="3" stroke-linejoin="round"/><path d="M15 32l5-7 5 7z" fill="var(--gold)"/>'),
+    lantern: icon('<path d="M15 9a5 5 0 0 1 10 0M11 11h18M13 34h14" fill="none" stroke="var(--peri)" stroke-width="3" stroke-linecap="round"/><rect x="12" y="13" width="16" height="19" rx="5" fill="var(--gold)"/>'),
+    heart: icon('<path d="M20 35C-6 18 8 0 20 12 32 0 46 18 20 35z" fill="var(--red)"/>'),
+  };
+  const art = (u) => ICONS[u.id]
+    || (u.attr === 'color' ? icon(`<path d="M20 3C28 15 32 20 32 26a12 12 0 0 1-24 0c0-6 4-11 12-23z" fill="var(--${u.value})"/>`)
+      : u.attr === 'fill' ? glyph('circle', 'blue', u.value)
+      : glyph(u.value, 'gold', u.kind === 'unlock' ? 'striped' : 'solid'));
+
+  // Everything bought is a charm: an icon the owner can tap to read.
+  function charms(p) {
+    const owned = Object.entries(p.upgrades).filter(([, l]) => l);
+    if (!owned.length) return '<p class="charms none muted">No charms yet.</p>';
+    return `<div class="charms">${owned.map(([id, l]) => {
+      const u = R.upgradeById[id];
+      return `<button class="charm" data-act="charm" data-id="${id}" aria-label="${esc(u.name)}${l > 1 ? `, level ${l}` : ''}">${
+        art(u)}${l > 1 ? `<small>${l}</small>` : ''}</button>`;
+    }).join('')}</div>`;
+  }
+
+  let tipTimer = 0;
+  function closeTip() {
+    clearTimeout(tipTimer);
+    app.querySelector('.tip')?.remove();
+  }
+  // Added to the page directly, so picked cards and the clock carry on untouched.
+  function showTip(el) {
+    const open = app.querySelector('.tip')?.dataset.id;
+    closeTip();
+    const { id } = el.dataset;
+    if (open === id) return;
+    const u = R.upgradeById[id];
+    const level = me().upgrades[id];
+    const tip = document.createElement('div');
+    tip.className = 'tip';
+    tip.dataset.id = id;
+    tip.setAttribute('role', 'status');
+    tip.innerHTML = `<b>${esc(u.name)}${level > 1 ? ` <em>level ${level}</em>` : ''}</b><span>${esc(u.text)}</span>`;
+    app.querySelector('section').appendChild(tip);
+    const row = el.closest('.charms').getBoundingClientRect();
+    tip.style.top = Math.max(8, row.top - tip.offsetHeight - 6) + 'px';
+    tipTimer = setTimeout(closeTip, 5000);
+  }
+
   // ---------- screens ----------
   function setup() {
     const g = S.g;
@@ -430,7 +491,7 @@
         <li>Biscuit, the robot dog, sets each floor’s challenge and runs your shop.</li>
         <li>Find one match on your own board before time runs out, or lose one of ${CONFIG.hearts} hearts.</li>
         <li>A match scores chips × mult. Cards add chips, and each differing trait adds mult.</li>
-        <li>Spend points in your shop. Spending never lowers your score.</li>
+        <li>Spend points on charms. Tap a charm to see its bonus. Spending never lowers your score.</li>
         <li>The clock shrinks, and from floor ${CONFIG.floorsPerAct} a match must be worth a minimum.</li>
         <li>Every ${CONFIG.floorsPerAct}th floor is a boss floor, with a higher minimum.</li>
         <li>Once per act, you can skip a floor from the shop map, without its points or shop. Boss floors can’t be skipped.</li>
@@ -455,7 +516,8 @@
       const tabs = `<div class="tabs">${[['setup', 'New game'], ['info', 'How to play']].map(([v, label]) =>
         `<button data-act="tab" data-v="${v}" aria-pressed="${tab === v}">${label}</button>`).join('')}</div>`;
       return `<section class="menu">
-        <h1>Terino<small>roguelike</small>${Dog('idle', true)}</h1>
+        <header class="title"><h1>Terino</h1>${Dog(quip ? 'happy' : 'smug', true)}
+          <div class="bubble" role="status">${tab === 'info' ? 'Read up. I won’t go easy.' : quip || 'Who’s brave enough to climb?'}</div></header>
         ${tabs}
         ${tab === 'info' ? info() : setup()}
       </section>`;
@@ -471,7 +533,7 @@
         <h1>${esc(p.name)}</h1>
         <p class="hearts">${hearts(p.hearts)}</p>
         <p><b>${p.total}</b> points · <b>${p.wallet}</b> to spend</p>
-        ${chips(p)}
+        ${charms(p)}
         ${CONFIG.previewDuringHandoff ? boardHTML() : ''}
         <button class="primary" data-act="ready">Start my ${Math.ceil(t.left / 1000)} seconds</button>
         <button data-act="menu">Menu</button>
@@ -488,6 +550,7 @@
           <i id="timebar" style="width:${(100 * t.left) / fullTime()}%"></i>
         </div>
         ${boardHTML()}
+        ${Object.values(me().upgrades).some(Boolean) ? charms(me()) : ''}
         <div class="scores">${g.players.map((p, i) =>
           `<div style="--seat:${SEATS[i]}" class="${p.hearts ? '' : 'out'}"><span>${esc(p.name)}</span><b>${p.total}</b></div>`).join('')}</div>
         <div class="tools"><button data-act="menu">Menu</button><p>${Dog('smug', true)}<span>${R.isBoss(me().floor) ? 'Boss' : 'Floor'} ${me().floor}/${g.floors}${R.minimumFor(me().floor) ? `<br>needs ${R.minimumFor(me().floor)}+` : ''}</span></p>
@@ -504,12 +567,8 @@
         const u = R.upgradeById[id];
         const price = R.priceOf(u, p.upgrades);
         const level = p.upgrades[id] || 0;
-        const art = u.attr === 'color' ? glyph('circle', u.value, 'solid')
-          : u.attr === 'shape' || u.kind === 'unlock' ? glyph(u.value, 'gold', u.kind === 'unlock' ? 'striped' : 'solid')
-          : u.attr === 'fill' ? glyph('circle', 'blue', u.value)
-          : `<span class="symbol">${u.kind === 'combo' ? '✦' : u.kind === 'heart' ? '♥' : '⧗'}</span>`;
         return `<button class="item" data-act="buy" data-id="${id}" ${p.wallet < price || !R.canOffer(u, p, S.g.mode) ? 'disabled' : ''}>
-          <span class="art">${art}</span>
+          <span class="art">${art(u)}</span>
           <span><b>${u.name}${level ? ` <em>level ${level + 1}</em>` : ''}</b><span>${u.text}</span></span>
           <span class="price">${price}</span>
         </button>`;
@@ -519,9 +578,9 @@
           <span class="hearts">${hearts(Math.max(0, p.hearts))}</span></div>
         ${keeper(score)}
         ${mapHTML()}
-        ${stop ? '' : `<div class="row"><h2>Biscuit’s shop</h2><span class="price">${p.wallet} to spend</span></div>
+        ${stop ? '' : `<div class="row"><h2>Biscuit’s charms</h2><span class="price">${p.wallet} to spend</span></div>
           <div class="items">${items || '<p class="muted">Sold out.</p>'}</div>
-          ${chips(p)}`}
+          ${charms(p)}`}
         <div class="go">${stop ? '' : `<button data-act="reroll" ${p.wallet < S.g.shop.rerollCost ? 'disabled' : ''}>Restock (${S.g.shop.rerollCost})</button>`}
           <button class="primary" data-act="done">${!stop && S.g.shop.next > p.floor + 1 ? `Skip to floor ${S.g.shop.next}`
           : !solo() ? 'Pass phone' : stop ? 'See results' : 'Next floor'}</button></div>
@@ -536,7 +595,7 @@
           <h1>${p.hearts > 0 ? 'Run cleared!' : `Fell on floor ${p.floor}`}</h1>
           <div class="big">${p.total}</div>
           <p class="muted">${S.g.record ? 'New best for this setup' : `Best for this setup: ${S.g.best}`}</p>
-          ${chips(p)}
+          ${charms(p)}
           <button class="primary" data-act="menu">Play again</button>
         </section>`;
       }
@@ -552,7 +611,7 @@
     },
   };
 
-  const DEALT = '.board .card, .items .item, .map .node, .names input, .example .card, .ranks li, .menu li, .chips li';
+  const DEALT = '.board .card, .items .item, .map .node, .names input, .example .card, .ranks li, .menu li, .charm';
   let shown = '';
   let settle = 0;
   function render() {
@@ -572,10 +631,12 @@
   }
 
   const actions = {
+    charm: showTip,
     tab(el) { tab = el.dataset.v; render(); },
     opt(el) {
       const { key, v } = el.dataset;
       S[key] = key === 'mode' ? v : +v;
+      quip = QUIPS[key][v];
       go('menu');
     },
     start: newGame,
@@ -584,6 +645,7 @@
       if (busy) return;
       pause();
       tab = 'setup';
+      quip = '';
       go('menu');
     },
     ready: start,
@@ -599,6 +661,7 @@
     const el = e.target.closest('[data-act]');
     // A click on a card's label is followed by one on its switch; act on that one only.
     if (el?.classList.contains('card') && e.target.tagName !== 'INPUT') return;
+    if (el?.dataset.act !== 'charm') closeTip();
     if (el && !el.disabled) actions[el.dataset.act](el);
   });
   app.addEventListener('input', (e) => {

@@ -139,7 +139,7 @@
   for (const shape of BASE_SHAPES.concat(EXTRA_SHAPES))
     add({ id: 'shape-' + shape, kind: 'card', attr: 'shape', value: shape, per: 3, price: 60,
       needs: EXTRA_SHAPES.includes(shape) ? 'unlock-' + shape : null,
-      name: cap(shape) + ' charm', text: `+3 chips for every ${shape} card in your match.` });
+      name: cap(shape) + ' tag', text: `+3 chips for every ${shape} card in your match.` });
   for (const fill of FILLS)
     add({ id: 'fill-' + fill, kind: 'card', attr: 'fill', value: fill, per: 2, price: 48,
       name: cap(fill) + ' polish', text: `+2 chips for every ${fill} card in your match.` });
@@ -173,23 +173,24 @@
     cards.forEach((card, i) => {
       let add = CONFIG.cardChips + (EXTRA_SHAPES.includes(card.shape) ? 3 : 0);
       const names = [];
+      const ids = [];
       for (const [u, level] of owned)
-        if (u.kind === 'card' && card[u.attr] === u.value) { add += u.per * level; names.push(u.name); }
+        if (u.kind === 'card' && card[u.attr] === u.value) { add += u.per * level; names.push(u.name); ids.push(u.id); }
       chips += add;
-      steps.push({ card: i, chips: add, label: names.join(' + ') || 'Card' });
+      steps.push({ card: i, chips: add, label: names.join(' + ') || 'Card', ids });
     });
     for (const k of ATTRS)
       if (!same(cards, k)) { mult += 1; steps.push({ mult: 1, label: `${cap(TRAIT[k])}s differ` }); }
     for (const [u, level] of owned)
       if (u.kind === 'combo' && u.mult && u.test(cards)) {
         mult += u.mult * level;
-        steps.push({ mult: u.mult * level, label: u.name });
+        steps.push({ mult: u.mult * level, label: u.name, ids: [u.id] });
       }
     for (const [u, level] of owned)
       if (u.kind === 'combo' && u.times && u.test(cards)) {
         const times = 1 + u.times * level;
         mult *= times;
-        steps.push({ times, label: u.name });
+        steps.push({ times, label: u.name, ids: [u.id] });
       }
     return { chips, mult, total: Math.round(chips * mult), steps };
   }
