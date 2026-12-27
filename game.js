@@ -16,6 +16,7 @@
   let sel = [], hints = [], hinted = false, busy = false;
   let tab = 'setup'; // setup | info, on the menu
   let quip = ''; // Biscuit's reaction to the last setup choice
+  let ask = null; // open shop dialog: { type: 'sell' | 'swap', id }
   let due = 0, ticker = 0, toastTimer = 0, redraw = 0;
 
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* play unsaved */ } };
@@ -27,8 +28,11 @@
   const bestKey = () => `${S.g.floors}-${S.g.mode}-${S.g.secs}`;
   const hearts = (n) => '♥'.repeat(n) + `<span class="lost">${'♥'.repeat(CONFIG.hearts - n)}</span>`;
   const timeOn = (floor) => R.turnSeconds(S.g.secs, floor, me().upgrades);
-  const fullTime = () => timeOn(me().floor) * 1000;
-  const worth = (cards) => R.scoreSet(cards, me().upgrades).total;
+  const fullTime = () => S.g.turnState?.full || timeOn(me().floor) * 1000;
+  // What counts during this turn: a chewed charm is off.
+  const turnUps = () => R.activeUpgrades(me().upgrades, S.g.turnState.chewed);
+  const scoreOf = (cards) => R.scoreSet(cards, turnUps(), S.g.turnState.underdog);
+  const worth = (cards) => scoreOf(cards).total;
   const needs = (floor) => (R.minimumFor(floor) ? `matches worth ${R.minimumFor(floor)}+` : 'any match');
 
   // ---------- cards ----------
@@ -48,7 +52,11 @@
       <input type="checkbox" switch aria-label="${say(c)}" ${cls.includes('sel') ? 'checked' : ''} ${i < 0 ? 'disabled' : ''}></label>`;
   const boardHTML = () =>
     `<div class="board">${S.g.turnState.board.map((c, i) =>
-      cardHTML(c, i, sel.includes(i) ? 'sel' : hints.includes(i) ? 'hint' : '')).join('')}</div>`;
+      muddy(i) ? `<div class="card mud" data-i="${i}" role="img" aria-label="Muddy card">${PAW}</div>`
+        : cardHTML(c, i, sel.includes(i) ? 'sel' : hints.includes(i) ? 'hint' : '')).join('')}</div>`;
+  const muddy = (i) => S.g.turnState.mud?.includes(i);
+  const PAW = `<svg viewBox="0 0 40 40" class="paw" aria-hidden="true"><ellipse cx="20" cy="27" rx="10" ry="8"/>
+    <circle cx="7" cy="17" r="4.5"/><circle cx="15" cy="9" r="4.5"/><circle cx="25" cy="9" r="4.5"/><circle cx="33" cy="17" r="4.5"/></svg>`;
 
   function mark(picked = 'sel') {
     app.querySelectorAll('.board .card').forEach((el) => {
@@ -57,12 +65,14 @@
       el.classList.remove('sel', 'good', 'bad', 'hint');
       if (on) el.classList.add(picked);
       else if (hints.includes(i)) el.classList.add('hint');
-      el.querySelector('input').checked = on;
+      const input = el.querySelector('input');
+      if (input) input.checked = on;
     });
   }
 
   // ---------- flow ----------
   function newGame() {
+    ask = null;
     S.g = {
       mode: S.mode, secs: S.secs, floors: S.floors, turn: 0, over: false,
       players: Array.from({ length: S.count }, (_, i) => ({
@@ -76,11 +86,22 @@
   // Every turn gets a fresh board, so watching the last player earns nothing.
   function prepare() {
     const g = S.g;
+    const p = me();
     g.phase = 'pass';
+    // A trick sent by another player lands now.
+    const hex = p.hex || null;
+    delete p.hex;
+    const chewed = hex?.id === 'chew' ? R.chewPick(p.upgrades) : null;
+    const ups = R.activeUpgrades(p.upgrades, chewed);
+    const underdog = R.isUnderdog(g.players, g.turn);
+    const counts = (cards) => R.scoreSet(cards, ups, underdog).total >= R.minimumFor(p.floor);
+    const board = R.dealBoard(R.shapesFor(p.upgrades), g.mode, Math.random, counts);
+    let seconds = R.turnSeconds(g.secs, p.floor, ups);
+    if (hex?.id === 'leash') seconds = R.leashed(seconds);
     g.turnState = {
-      board: R.dealBoard(R.shapesFor(me().upgrades), g.mode, Math.random,
-        (cards) => worth(cards) >= R.minimumFor(me().floor)),
-      left: fullTime(), started: false,
+      board, hex, chewed, underdog,
+      mud: hex?.id === 'mud' ? R.mudCards(board, g.mode, Math.random, counts) : [],
+      full: seconds * 1000, left: seconds * 1000, started: false,
     };
     sel = []; hints = []; hinted = false;
     go('pass');
@@ -111,6 +132,10 @@
     document.getElementById('time').textContent = Math.ceil(ms / 1000);
     document.getElementById('timebar').style.width = (100 * ms) / fullTime() + '%';
     app.querySelector('.turnbar').classList.toggle('low', ms <= 5000);
+    if (t.mud?.length && ms <= fullTime() / 2) {
+      t.mud = [];
+      render();
+    }
     if (changed) save();
     if (ms <= 0) finish(null);
   }
@@ -134,7 +159,11 @@
     p.done = p.floor >= S.g.floors;
     S.g.phase = 'shop';
     S.g.last = { score };
-    S.g.shop = { offers: R.rollShop(p, S.g.mode), rerollCost: 20, next: p.floor + 1 };
+    S.g.shop = {
+      offers: R.rollShop(p, S.g.mode), rerollCost: 20, next: p.floor + 1,
+      trick: R.rollTrick(S.g.players, S.g.turn),
+    };
+    ask = null;
     // The score is saved before the show starts, so the animation is only for watching.
     save();
     const done = () => { busy = false; sel = []; hints = []; go('shop'); };
@@ -235,7 +264,7 @@
   }
 
   function pick(i) {
-    if (view !== 'turn' || busy) return;
+    if (view !== 'turn' || busy || muddy(i)) return;
     if (Date.now() >= due) return clock();
     clearTimeout(redraw);
     const at = sel.indexOf(i);
@@ -251,7 +280,7 @@
     const need = R.minimumFor(me().floor);
     if (!reason && value >= need) {
       mark('good');
-      return finish(R.scoreSet(cards, me().upgrades));
+      return finish(scoreOf(cards));
     }
     mark('bad');
     sel = [];
@@ -261,12 +290,13 @@
 
   function hint() {
     if (view !== 'turn' || busy || hinted) return;
-    const sets = R.findSets(S.g.turnState.board, S.g.mode);
+    const sets = R.findSets(S.g.turnState.board, S.g.mode).filter((s) => !s.some(muddy));
+    if (!sets.length) return toast('Wait for the mud to dry.', 1500);
     // Point at the most valuable match for this player.
     const value = (s) => worth(s.map((i) => S.g.turnState.board[i]));
     const best = sets.sort((a, b) => value(b) - value(a))[0];
     hinted = true;
-    hints = best.slice(0, me().upgrades.lantern ? 2 : 1);
+    hints = best.slice(0, turnUps().lantern ? 2 : 1);
     render();
     toast(hints.length > 1 ? 'These cards are part of a match.' : 'This card is part of a match.', 1500);
   }
@@ -282,6 +312,7 @@
 
   // Players climb at their own pace, so turns go round whoever still has floors left.
   function advance() {
+    ask = null;
     const g = S.g;
     const p = me();
     if (p.hearts > 0 && !p.done) {
@@ -351,17 +382,70 @@
       ${can.length ? `<p class="muted">${R.isBoss(next) ? 'Boss floor' : 'Floor'} ${next}: ${timeOn(next)} seconds, ${needs(next)}. ${about}</p>` : ''}`;
   }
 
+  // Biscuit says something about what just changed hands.
+  function said(text) {
+    S.g.last.bought = true;
+    S.g.last.says = text;
+    ask = null;
+    go('shop');
+  }
+
+  // Whether `old` can be sold to make room for `u` and leave enough to pay for it.
+  const canSwap = (p, old, u) => !R.sellBlock(old, p.upgrades, u.id)
+    && p.wallet + R.sellValue(old, p.upgrades) >= R.priceOf(u, p.upgrades);
+  const mustSwap = (p, u) => R.needsSlot(u, p.upgrades) && R.slotsFull(p.upgrades);
+
   function buy(id) {
     const p = me();
     const u = R.upgradeById[id];
     const price = R.priceOf(u, p.upgrades);
-    if (p.wallet < price || !R.canOffer(u, p, S.g.mode)) return;
+    if (!R.canOffer(u, p, S.g.mode)) return;
+    if (mustSwap(p, u)) {
+      ask = { type: 'swap', id };
+      return go('shop');
+    }
+    if (p.wallet < price) return;
     p.wallet -= price;
     if (u.kind === 'heart') p.hearts++;
     else p.upgrades[id] = (p.upgrades[id] || 0) + 1;
     S.g.shop.offers = S.g.shop.offers.filter((o) => o !== id);
-    S.g.last.bought = true;
-    go('shop');
+    said('Sold! It suits you.');
+  }
+
+  function drop(id) {
+    const p = me();
+    p.wallet += R.sellValue(id, p.upgrades);
+    delete p.upgrades[id];
+  }
+
+  function sell(id) {
+    const p = me();
+    if (!p.upgrades[id] || R.sellBlock(id, p.upgrades)) return;
+    drop(id);
+    // Level-ups and shape tags for the sold charm no longer apply.
+    S.g.shop.offers = S.g.shop.offers.filter((o) => R.canOffer(R.upgradeById[o], p, S.g.mode));
+    said('Back on my shelf.');
+  }
+
+  function swap(old) {
+    const p = me();
+    const u = R.upgradeById[ask?.id];
+    if (!u || !p.upgrades[old] || !canSwap(p, old, u)) return;
+    drop(old);
+    p.wallet -= R.priceOf(u, p.upgrades);
+    p.upgrades[u.id] = 1;
+    S.g.shop.offers = S.g.shop.offers.filter((o) => o !== u.id && R.canOffer(R.upgradeById[o], p, S.g.mode));
+    said('A fair trade. Mostly for me.');
+  }
+
+  function trick() {
+    const p = me();
+    const t = S.g.shop.trick;
+    if (!t || p.wallet < t.price || S.g.players[t.target].hex) return;
+    p.wallet -= t.price;
+    S.g.players[t.target].hex = { id: t.id, from: S.g.turn };
+    S.g.shop.trick = null;
+    said(`Sent. ${esc(S.g.players[t.target].name)} won’t like that.`);
   }
 
   function reroll() {
@@ -384,6 +468,8 @@
     if (S.g.turnState.started) return host('idle', 'Catching your breath? Your cards are waiting.');
     const need = R.minimumFor(me().floor);
     const what = need ? `a match worth ${need}` : 'one match';
+    const hex = S.g.turnState.hex;
+    if (hex) return host('happy', `A present from ${esc(S.g.players[hex.from].name)}. Find ${what} anyway.`);
     if (R.isBoss(me().floor)) return host('smug', `Boss floor. No sneaking past me. Find ${what}.`);
     return host('smug', line([
       `Find ${what}. Bet you can’t.`,
@@ -397,7 +483,7 @@
     const result = score
       ? `<b class="result">Match! +${score.total}${score.chips ? ` <small>(${score.chips} × ${+score.mult.toFixed(1)})</small>` : ''}</b>`
       : `<b class="result fail">${p.hearts <= 0 ? 'Out of hearts' : 'Time’s up. You lose a heart.'}</b>`;
-    const [mood, says] = S.g.last.bought ? ['happy', 'Sold! It suits you.']
+    const [mood, says] = S.g.last.bought ? ['happy', S.g.last.says || 'Sold! It suits you.']
       : p.hearts <= 0 ? ['smug', 'Come back for a rematch.']
       : p.done ? ['shock', 'You climbed the whole thing!']
       : score ? ['happy', line(['Good nose! Spend it here.', 'Fine, you got me. Shop’s open.', 'Treats for you, points for me.'])]
@@ -434,15 +520,42 @@
       : u.attr === 'fill' ? glyph('circle', 'blue', u.value)
       : glyph(u.value, 'gold', u.kind === 'unlock' ? 'striped' : 'solid'));
 
-  // Everything bought is a charm: an icon the owner can tap to read.
-  function charms(p) {
-    const owned = Object.entries(p.upgrades).filter(([, l]) => l);
-    if (!owned.length) return '<p class="charms none muted">No charms yet.</p>';
-    return `<div class="charms">${owned.map(([id, l]) => {
+  // Everything bought is a charm: an icon the owner can tap to read, and sell in the shop.
+  function charms(p, chewed) {
+    const owned = R.heldIds(p.upgrades).map((id) => {
       const u = R.upgradeById[id];
-      return `<button class="charm" data-act="charm" data-id="${id}" aria-label="${esc(u.name)}${l > 1 ? `, level ${l}` : ''}">${
-        art(u)}${l > 1 ? `<small>${l}</small>` : ''}</button>`;
-    }).join('')}</div>`;
+      const l = p.upgrades[id];
+      return `<button class="charm ${id === chewed ? 'chewed' : ''}" data-act="charm" data-id="${id}" aria-label="${
+        esc(u.name)}${l > 1 ? `, level ${l}` : ''}${id === chewed ? ', chewed' : ''}">${art(u)}${l > 1 ? `<small>${l}</small>` : ''}</button>`;
+    });
+    const empty = '<span class="slot" role="img" aria-label="Empty charm slot"></span>';
+    return `<div class="charms">${owned.join('')}${empty.repeat(Math.max(0, CONFIG.charmSlots - owned.length))}</div>`;
+  }
+
+  // The shop's sell and swap dialogs.
+  function sheet() {
+    if (!ask) return '';
+    const p = me();
+    const u = R.upgradeById[ask.id];
+    let body = '';
+    if (ask.type === 'sell') {
+      if (!p.upgrades[ask.id]) return '';
+      const why = R.sellBlock(ask.id, p.upgrades);
+      body = `<b>${esc(u.name)}${p.upgrades[ask.id] > 1 ? ` <em>level ${p.upgrades[ask.id]}</em>` : ''}</b><p>${esc(u.text)}</p>
+        <button class="primary" data-act="sell" data-id="${ask.id}" ${why ? 'disabled' : ''}>${
+          why ? esc(why) : `Sell for ${R.sellValue(ask.id, p.upgrades)}`}</button>`;
+    } else {
+      body = `<b>Charms are full</b><p>Sell one to take ${esc(u.name)} (${R.priceOf(u, p.upgrades)}).</p>
+        ${R.heldIds(p.upgrades).map((id) => {
+          const old = R.upgradeById[id];
+          const why = R.sellBlock(id, p.upgrades, u.id);
+          return `<button class="item" data-act="swap" data-id="${id}" ${canSwap(p, id, u) ? '' : 'disabled'}>
+            <span class="art">${art(old)}</span>
+            <span><b>${old.name}${p.upgrades[id] > 1 ? ` <em>level ${p.upgrades[id]}</em>` : ''}</b><span>${why ? esc(why) : old.text}</span></span>
+            <span class="price">+${R.sellValue(id, p.upgrades)}</span></button>`;
+        }).join('')}`;
+    }
+    return `<div class="sheet" role="dialog" aria-modal="true"><div>${body}<button data-act="close">Keep what I have</button></div></div>`;
   }
 
   let tipTimer = 0;
@@ -458,11 +571,16 @@
     if (open === id) return;
     const u = R.upgradeById[id];
     const level = me().upgrades[id];
+    if (view === 'shop') {
+      ask = { type: 'sell', id };
+      return render();
+    }
+    const off = view !== 'over' && S.g.turnState.chewed === id;
     const tip = document.createElement('div');
     tip.className = 'tip';
     tip.dataset.id = id;
     tip.setAttribute('role', 'status');
-    tip.innerHTML = `<b>${esc(u.name)}${level > 1 ? ` <em>level ${level}</em>` : ''}</b><span>${esc(u.text)}</span>`;
+    tip.innerHTML = `<b>${esc(u.name)}${level > 1 ? ` <em>level ${level}</em>` : ''}</b><span>${off ? 'Chewed. It does nothing this turn.' : esc(u.text)}</span>`;
     app.querySelector('section').appendChild(tip);
     const row = el.closest('.charms').getBoundingClientRect();
     tip.style.top = Math.max(8, row.top - tip.offsetHeight - 6) + 'px';
@@ -491,7 +609,8 @@
         <li>Biscuit, the robot dog, sets each floor’s challenge and runs your shop.</li>
         <li>Find one match on your own board before time runs out, or lose one of ${CONFIG.hearts} hearts.</li>
         <li>A match scores chips × mult. Cards add chips, and each differing trait adds mult.</li>
-        <li>Spend points on charms. Tap a charm to see its bonus. Spending never lowers your score.</li>
+        <li>Spend points on up to ${CONFIG.charmSlots} charms. Tap one in the shop to sell it for half. Spending never lowers your score.</li>
+        <li>Trailing in a group? Biscuit sells tricks to use on the leader, and far-behind last place gets +${CONFIG.underdogMult} mult.</li>
         <li>The clock shrinks, and from floor ${CONFIG.floorsPerAct} a match must be worth a minimum.</li>
         <li>Every ${CONFIG.floorsPerAct}th floor is a boss floor, with a higher minimum.</li>
         <li>Once per act, you can skip a floor from the shop map, without its points or shop. Boss floors can’t be skipped.</li>
@@ -510,6 +629,18 @@
 
   const example = (spec) => `<div class="example">${spec.map(([count, shape, color, fill]) =>
     cardHTML({ count, shape, color, fill }, -1)).join('')}</div>`;
+
+  // What is different about this turn: a trick from another player, or the underdog bonus.
+  function notes(t) {
+    const out = [];
+    if (t.hex) {
+      const what = t.hex.id === 'chew' && t.chewed ? `${R.upgradeById[t.chewed].name} is chewed up for this turn.`
+        : R.TRICKS[t.hex.id].hit;
+      out.push(`<p class="note hex"><b>${esc(S.g.players[t.hex.from].name)} sent ${R.TRICKS[t.hex.id].name}</b>${what}</p>`);
+    }
+    if (t.underdog) out.push(`<p class="note"><b>Underdog</b>+${CONFIG.underdogMult} mult on your match this turn.</p>`);
+    return out.join('');
+  }
 
   const screens = {
     menu() {
@@ -533,7 +664,8 @@
         <h1>${esc(p.name)}</h1>
         <p class="hearts">${hearts(p.hearts)}</p>
         <p><b>${p.total}</b> points · <b>${p.wallet}</b> to spend</p>
-        ${charms(p)}
+        ${notes(t)}
+        ${charms(p, t.chewed)}
         ${CONFIG.previewDuringHandoff ? boardHTML() : ''}
         <button class="primary" data-act="ready">Start my ${Math.ceil(t.left / 1000)} seconds</button>
         <button data-act="menu">Menu</button>
@@ -550,7 +682,7 @@
           <i id="timebar" style="width:${(100 * t.left) / fullTime()}%"></i>
         </div>
         ${boardHTML()}
-        ${Object.values(me().upgrades).some(Boolean) ? charms(me()) : ''}
+        ${R.heldIds(me().upgrades).length ? charms(me(), t.chewed) : ''}
         <div class="scores">${g.players.map((p, i) =>
           `<div style="--seat:${SEATS[i]}" class="${p.hearts ? '' : 'out'}"><span>${esc(p.name)}</span><b>${p.total}</b></div>`).join('')}</div>
         <div class="tools"><button data-act="menu">Menu</button><p>${Dog('smug', true)}<span>${R.isBoss(me().floor) ? 'Boss' : 'Floor'} ${me().floor}/${g.floors}${R.minimumFor(me().floor) ? `<br>needs ${R.minimumFor(me().floor)}+` : ''}</span></p>
@@ -567,23 +699,32 @@
         const u = R.upgradeById[id];
         const price = R.priceOf(u, p.upgrades);
         const level = p.upgrades[id] || 0;
-        return `<button class="item" data-act="buy" data-id="${id}" ${p.wallet < price || !R.canOffer(u, p, S.g.mode) ? 'disabled' : ''}>
+        const full = mustSwap(p, u);
+        const affordable = full ? R.heldIds(p.upgrades).some((old) => canSwap(p, old, u)) : p.wallet >= price;
+        return `<button class="item" data-act="buy" data-id="${id}" ${!affordable || !R.canOffer(u, p, S.g.mode) ? 'disabled' : ''}>
           <span class="art">${art(u)}</span>
-          <span><b>${u.name}${level ? ` <em>level ${level + 1}</em>` : ''}</b><span>${u.text}</span></span>
+          <span><b>${u.name}${level ? ` <em>level ${level + 1}</em>` : full ? ' <em>swap</em>' : ''}</b><span>${u.text}</span></span>
           <span class="price">${price}</span>
         </button>`;
       }).join('');
+      const t = S.g.shop.trick;
+      const prank = t ? `<button class="item trick" data-act="trick" ${p.wallet < t.price ? 'disabled' : ''}>
+          <span class="art">${PAW}</span>
+          <span><b>${R.TRICKS[t.id].name} <em>on ${esc(S.g.players[t.target].name)}</em></b><span>${R.TRICKS[t.id].text}</span></span>
+          <span class="price">${t.price || 'Free'}</span>
+        </button>` : '';
       return `<section class="shop">
         <div class="turnbar" style="--seat:${SEATS[S.g.turn]}"><span class="who">${esc(p.name)}</span>
           <span class="hearts">${hearts(Math.max(0, p.hearts))}</span></div>
         ${keeper(score)}
         ${mapHTML()}
         ${stop ? '' : `<div class="row"><h2>Biscuit’s charms</h2><span class="price">${p.wallet} to spend</span></div>
-          <div class="items">${items || '<p class="muted">Sold out.</p>'}</div>
+          <div class="items">${prank}${items || '<p class="muted">Sold out.</p>'}</div>
           ${charms(p)}`}
         <div class="go">${stop ? '' : `<button data-act="reroll" ${p.wallet < S.g.shop.rerollCost ? 'disabled' : ''}>Restock (${S.g.shop.rerollCost})</button>`}
           <button class="primary" data-act="done">${!stop && S.g.shop.next > p.floor + 1 ? `Skip to floor ${S.g.shop.next}`
           : !solo() ? 'Pass phone' : stop ? 'See results' : 'Next floor'}</button></div>
+        ${stop ? '' : sheet()}
       </section>`;
     },
 
@@ -652,6 +793,10 @@
     pick: (el) => pick(+el.dataset.i),
     hint,
     buy: (el) => buy(el.dataset.id),
+    sell: (el) => sell(el.dataset.id),
+    swap: (el) => swap(el.dataset.id),
+    close() { ask = null; render(); },
+    trick,
     reroll,
     done: advance,
     jump: (el) => jump(+el.dataset.floor),

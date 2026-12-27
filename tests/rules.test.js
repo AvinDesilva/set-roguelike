@@ -60,6 +60,57 @@ test('shop only offers what a player can use', () => {
   assert.ok(R.shapesFor(player.upgrades).includes('star'));
 });
 
+test('three charm slots: levels share one, and selling pays back half', () => {
+  const upgrades = { 'color-red': 2, onehue: 1, heart: 0 };
+  assert.ok(!R.slotsFull(upgrades));
+  upgrades.lantern = 1;
+  assert.ok(R.slotsFull(upgrades));
+  assert.ok(R.needsSlot(R.upgradeById.echo, upgrades));
+  assert.ok(!R.needsSlot(R.upgradeById['color-red'], upgrades));
+  assert.ok(!R.needsSlot(R.upgradeById.heart, upgrades));
+  assert.strictEqual(R.sellValue('color-red', upgrades), (60 + 96) / 2);
+  assert.ok(R.sellBlock('unlock-star', { 'unlock-star': 1, 'shape-star': 1 }));
+  assert.ok(R.sellBlock('unlock-star', { 'unlock-star': 1 }, 'shape-star'));
+  assert.strictEqual(R.sellBlock('unlock-star', { 'unlock-star': 1 }), '');
+  for (let seed = 1; seed < 40; seed++) {
+    const offers = R.rollShop({ hearts: 4, upgrades }, 'classic', seeded(seed));
+    assert.ok(offers.some((id) => upgrades[id] > 0));
+  }
+});
+
+test('tricks only go from a trailing player to one ahead, one at a time', () => {
+  const p = (total, more) => ({ total, hearts: 4, done: false, upgrades: {}, ...more });
+  assert.strictEqual(R.rollTrick([p(100), p(70)], 1), null);
+  assert.strictEqual(R.rollTrick([p(100)], 0), null);
+  const t = R.rollTrick([p(100), p(200), p(50)], 2);
+  assert.deepStrictEqual([t.target, t.price, t.id !== 'chew'], [1, R.CONFIG.freeTrickGap <= 150 ? 0 : 30, true]);
+  assert.strictEqual(R.rollTrick([p(100), p(50)], 1).price, R.CONFIG.trickPrice);
+  assert.strictEqual(R.rollTrick([p(100, { hex: { id: 'mud' } }), p(0)], 1), null);
+  assert.strictEqual(R.rollTrick([p(100, { done: true }), p(0)], 1), null);
+  assert.strictEqual(R.chewPick({ echo: 1, onehue: 2, 'unlock-star': 3 }), 'onehue');
+});
+
+test('the underdog bonus is for a distant last place', () => {
+  const p = (total, hearts = 4) => ({ total, hearts });
+  assert.ok(R.isUnderdog([p(100), p(30)], 1));
+  assert.ok(!R.isUnderdog([p(100), p(50)], 1));
+  assert.ok(!R.isUnderdog([p(200), p(30), p(10)], 1));
+  assert.ok(!R.isUnderdog([p(30)], 0));
+  assert.strictEqual(R.scoreSet(ladder, {}, true).total, 45);
+});
+
+test('mud always leaves a counting match in the clear', () => {
+  const rng = seeded(5);
+  const counts = (cards) => R.scoreSet(cards, {}).total >= 60;
+  for (const mode of ['classic', 'strict'])
+    for (let i = 0; i < 100; i++) {
+      const board = R.dealBoard(R.BASE_SHAPES, mode, rng, counts);
+      const mud = R.mudCards(board, mode, rng, counts);
+      assert.strictEqual(new Set(mud).size, 3);
+      assert.ok(R.findSets(board, mode).some((s) => !s.some((n) => mud.includes(n)) && counts(s.map((n) => board[n]))));
+    }
+});
+
 test('boss floors end each act, and only one other floor per act can be skipped', () => {
   assert.deepStrictEqual([1, 4, 5, 8, 12, 16].map(R.isBoss), [false, true, false, true, true, true]);
   assert.ok(R.canSkip(2, ['clear']));
