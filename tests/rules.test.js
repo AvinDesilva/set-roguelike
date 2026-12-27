@@ -60,8 +60,16 @@ test('shop only offers what a player can use', () => {
   assert.ok(R.shapesFor(player.upgrades).includes('star'));
 });
 
+test('boss floors end each act, and only one other floor per act can be skipped', () => {
+  assert.deepStrictEqual([1, 4, 5, 8, 12, 16].map(R.isBoss), [false, true, false, true, true, true]);
+  assert.ok(R.canSkip(2, ['clear']));
+  assert.ok(!R.canSkip(4, ['clear', 'clear', 'clear']));
+  assert.ok(!R.canSkip(3, ['clear', 'skip']));
+  assert.ok(R.canSkip(5, ['clear', 'skip', 'clear', 'clear']));
+});
+
 test('deep floors need a more valuable match, and every board has one', () => {
-  assert.deepStrictEqual([1, 3, 6, 9, 16].map(R.minimumFor), [0, 30, 45, 60, 60]);
+  assert.deepStrictEqual([1, 3, 4, 5, 8, 9, 12, 13, 16].map(R.minimumFor), [0, 0, 30, 30, 45, 45, 60, 45, 60]);
   const rng = seeded(11);
   for (const mode of ['classic', 'strict'])
     for (let i = 0; i < 100; i++) {
