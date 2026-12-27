@@ -130,10 +130,100 @@
     p.done = p.floor >= S.g.floors;
     S.g.phase = 'shop';
     S.g.last = { score };
-    S.g.shop = { offers: R.rollShop(p, S.g.mode), rerollCost: 8, next: p.floor + 1 };
+    S.g.shop = { offers: R.rollShop(p, S.g.mode), rerollCost: 20, next: p.floor + 1 };
+    // The score is saved before the show starts, so the animation is only for watching.
     save();
-    toast(score ? `Match! +${score.total}` : 'Time’s up', 1100, !score);
-    setTimeout(() => { busy = false; sel = []; hints = []; go('shop'); }, 1100);
+    const done = () => { busy = false; sel = []; hints = []; go('shop'); };
+    if (score) return showScore(score, done);
+    toast('Time’s up', 1100, true);
+    setTimeout(done, 1100);
+  }
+
+  // Plays a match like a slot machine: cards twitch as they add chips, traits and
+  // combos pump the mult, then the two multiply into the player's total.
+  // The clock is already stopped. Tapping hurries it along.
+  function showScore(score, done) {
+    const g = S.g;
+    const cards = sel.map((i) => app.querySelector(`.board [data-i="${i}"]`));
+    const below = [app.querySelector('.scores'), app.querySelector('.tools')];
+    const height = below[1].getBoundingClientRect().bottom - below[0].getBoundingClientRect().top;
+    const panel = document.createElement('div');
+    panel.className = 'tally';
+    panel.style.height = height + 'px';
+    panel.innerHTML = `<p class="tally-label">Match!</p>
+      <div class="tally-sum"><b class="chipsbox">0</b><i>×</i><b class="multbox">0</b></div>
+      <p class="tally-total"><span>${esc(me().name)}: <b>${me().total - score.total}</b></span></p>`;
+    below.forEach((el) => el.remove());
+    app.querySelector('.play').appendChild(panel);
+    const [label, chipsBox, multBox, totalLine] = ['.tally-label', '.chipsbox', '.multbox', '.tally-total']
+      .map((s) => panel.querySelector(s));
+
+    let fast = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let wake = null;
+    const hurry = () => { fast = true; if (wake) wake(); };
+    // Attached after this tap has finished, so the third card does not skip the show.
+    setTimeout(() => app.addEventListener('pointerdown', hurry), 0);
+    const wait = (ms) => new Promise((resolve) => {
+      if (fast) ms = Math.min(ms, 30);
+      const timer = setTimeout(resolve, ms);
+      wake = () => { clearTimeout(timer); resolve(); };
+    });
+    const bump = (el) => { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
+    const show = (n) => String(+n.toFixed(1));
+    const roll = async (el, from, to, ms) => {
+      const ticks = fast ? 1 : 18;
+      for (let k = 1; k <= ticks; k++) {
+        el.textContent = Math.round(from + (to - from) * (1 - (1 - k / ticks) ** 3));
+        await wait(ms / ticks);
+      }
+      el.textContent = Math.round(to);
+    };
+    const pop = (card, text) => {
+      const tag = document.createElement('span');
+      tag.className = 'pop';
+      tag.textContent = text;
+      card.appendChild(tag);
+      setTimeout(() => tag.remove(), 700);
+    };
+
+    (async () => {
+      let chips = 0;
+      let mult = 0;
+      // Each step comes a little quicker than the last, to build up to the payoff.
+      let beat = 480;
+      await wait(350);
+      for (const step of score.steps) {
+        label.textContent = step.chips ? `${step.label} +${step.chips} chips` : step.label;
+        if (step.chips) {
+          chips += step.chips;
+          bump(cards[step.card]);
+          pop(cards[step.card], `+${step.chips}`);
+          chipsBox.textContent = show(chips);
+          bump(chipsBox);
+        } else {
+          mult = step.times ? mult * step.times : mult + step.mult;
+          cards.forEach(bump);
+          multBox.textContent = show(mult);
+          bump(multBox);
+          label.textContent += step.times ? ` ×${step.times} mult` : ` +${step.mult} mult`;
+        }
+        await wait(beat);
+        beat = Math.max(220, beat - 40);
+      }
+      label.textContent = `${show(chips)} × ${show(mult)}`;
+      panel.classList.add('slam');
+      await wait(450);
+      label.innerHTML = '<span class="won">+0</span>';
+      const won = label.firstChild;
+      won.textContent = '+' + score.total;
+      bump(label);
+      await wait(500);
+      await roll(totalLine.querySelector('b'), me().total - score.total, me().total, 700);
+      bump(totalLine);
+      await wait(900);
+      app.removeEventListener('pointerdown', hurry);
+      if (S.g === g) done();
+    })();
   }
 
   function pick(i) {
@@ -255,7 +345,7 @@
     const p = me();
     if (p.wallet < S.g.shop.rerollCost) return;
     p.wallet -= S.g.shop.rerollCost;
-    S.g.shop.rerollCost += 4;
+    S.g.shop.rerollCost += 10;
     S.g.shop.offers = R.rollShop(p, S.g.mode);
     go('shop');
   }
@@ -280,10 +370,11 @@
   function info() {
     return `<ul>
         <li>Find one match on your own board before time runs out, or lose one of ${CONFIG.hearts} hearts.</li>
-        <li>Spend match points in your shop. Spending never lowers your score.</li>
+        <li>A match scores chips × mult. Cards add chips, and each differing trait adds mult.</li>
+        <li>Spend points in your shop. Spending never lowers your score.</li>
         <li>The clock shrinks, and from floor 3 a match must be worth a minimum.</li>
         <li>Tap a later floor on the shop map to skip to it, without points or shop for the floors between.</li>
-        <li>One hint per turn.</li>
+        <li>One hint per turn. Tap during scoring to hurry it.</li>
       </ul>
       <h2>What counts as a match</h2>
       <p><b>Classic:</b> number, shape, color and fill are each all the same or all different.</p>
@@ -366,7 +457,7 @@
         <div class="turnbar" style="--seat:${SEATS[S.g.turn]}"><span class="who">${esc(p.name)}</span>
           <span class="hearts">${hearts(Math.max(0, p.hearts))}</span></div>
         <p class="result ${score ? '' : 'fail'}">${score
-          ? `Match! +${score.total}${score.mult > 1 ? ` <small>(${score.base + score.bonus} × ${+score.mult.toFixed(1)})</small>` : ''}`
+          ? `Match! +${score.total}${score.chips ? ` <small>(${score.chips} × ${+score.mult.toFixed(1)})</small>` : ''}`
           : out ? 'Out of hearts' : 'Time’s up. You lose a heart.'}</p>
         ${mapHTML()}
         ${stop ? '' : `<div class="row"><h2>Shop</h2><span class="price">${p.wallet} to spend</span></div>

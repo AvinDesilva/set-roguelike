@@ -12,7 +12,9 @@
     minSeconds: 10,
     // From these floors on, a match only counts if it is worth this much. Upgrades
     // raise what matches are worth, so they make deep floors easier. [floor, points]
-    minimums: [[9, 22], [6, 19], [3, 16]],
+    minimums: [[9, 60], [6, 45], [3, 30]],
+    // Every card in a match is worth this many chips before upgrades.
+    cardChips: 5,
     // false: the next player's board stays hidden until they tap Start.
     // true: they may study it while taking the phone.
     previewDuringHandoff: false,
@@ -128,45 +130,64 @@
   const add = (u) => UPGRADES.push({ max: 3, ...u });
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
   for (const color of COLORS)
-    add({ id: 'color-' + color, kind: 'card', attr: 'color', value: color, per: 4, price: 25,
-      name: cap(color) + ' dye', text: `+4 for every ${color} card in your match.` });
+    add({ id: 'color-' + color, kind: 'card', attr: 'color', value: color, per: 3, price: 60,
+      name: cap(color) + ' dye', text: `+3 chips for every ${color} card in your match.` });
   for (const shape of BASE_SHAPES.concat(EXTRA_SHAPES))
-    add({ id: 'shape-' + shape, kind: 'card', attr: 'shape', value: shape, per: 4, price: 25,
+    add({ id: 'shape-' + shape, kind: 'card', attr: 'shape', value: shape, per: 3, price: 60,
       needs: EXTRA_SHAPES.includes(shape) ? 'unlock-' + shape : null,
-      name: cap(shape) + ' charm', text: `+4 for every ${shape} card in your match.` });
+      name: cap(shape) + ' charm', text: `+3 chips for every ${shape} card in your match.` });
   for (const fill of FILLS)
-    add({ id: 'fill-' + fill, kind: 'card', attr: 'fill', value: fill, per: 3, price: 20,
-      name: cap(fill) + ' polish', text: `+3 for every ${fill} card in your match.` });
+    add({ id: 'fill-' + fill, kind: 'card', attr: 'fill', value: fill, per: 2, price: 48,
+      name: cap(fill) + ' polish', text: `+2 chips for every ${fill} card in your match.` });
   // classicOnly: in the all-different rule these would be impossible or automatic.
   const combo = (id, name, mult, price, text, test, classicOnly) =>
     add({ id, kind: 'combo', name, mult, price, text, test, classicOnly });
-  combo('prism', 'Prism', 0.4, 30, 'Three different colors: +40%.', (s) => !same(s, 'color'), true);
-  combo('onehue', 'One hue', 0.6, 30, 'Three cards of one color: +60%.', (s) => same(s, 'color'), true);
-  combo('menagerie', 'Menagerie', 0.4, 30, 'Three different shapes: +40%.', (s) => !same(s, 'shape'), true);
-  combo('echo', 'Echo', 0.6, 30, 'Three cards of one shape: +60%.', (s) => same(s, 'shape'), true);
-  combo('ladder', 'Ladder', 0.4, 30, 'Cards showing 1, 2 and 3: +40%.', (s) => !same(s, 'count'), true);
-  combo('spectrum', 'Full spectrum', 1.5, 45, 'All four traits different: +150%.',
-    (s) => ATTRS.every((k) => new Set(s.map((c) => c[k])).size === 3));
+  combo('prism', 'Prism', 1, 70, 'Three different colors: +1 mult.', (s) => !same(s, 'color'), true);
+  combo('onehue', 'One hue', 2, 70, 'Three cards of one color: +2 mult.', (s) => same(s, 'color'), true);
+  combo('menagerie', 'Menagerie', 1, 70, 'Three different shapes: +1 mult.', (s) => !same(s, 'shape'), true);
+  combo('echo', 'Echo', 2, 70, 'Three cards of one shape: +2 mult.', (s) => same(s, 'shape'), true);
+  combo('ladder', 'Ladder', 1, 70, 'Cards showing 1, 2 and 3: +1 mult.', (s) => !same(s, 'count'), true);
+  add({ id: 'spectrum', kind: 'combo', name: 'Full spectrum', times: 0.5, price: 110,
+    text: 'All four traits different: ×1.5 mult.',
+    test: (s) => ATTRS.every((k) => new Set(s.map((c) => c[k])).size === 3) });
   for (const shape of EXTRA_SHAPES)
-    add({ id: 'unlock-' + shape, kind: 'unlock', value: shape, price: 35, max: 1,
-      name: 'New shape: ' + shape, text: `${cap(shape)}s join your boards, worth +5 each. Matches get harder to spot.` });
-  add({ id: 'hourglass', kind: 'tool', price: 30, name: 'Hourglass', text: '+8 seconds on every turn.' });
-  add({ id: 'lantern', kind: 'tool', price: 25, max: 1, name: 'Lantern', text: 'Your hint lights two cards instead of one.' });
-  add({ id: 'heart', kind: 'heart', price: 40, max: 99, name: 'Spare heart', text: 'Win back a lost heart.' });
+    add({ id: 'unlock-' + shape, kind: 'unlock', value: shape, price: 85, max: 1,
+      name: 'New shape: ' + shape, text: `${cap(shape)}s join your boards, +3 chips each. Matches get harder to spot.` });
+  add({ id: 'hourglass', kind: 'tool', price: 70, name: 'Hourglass', text: '+8 seconds on every turn.' });
+  add({ id: 'lantern', kind: 'tool', price: 60, max: 1, name: 'Lantern', text: 'Your hint lights two cards instead of one.' });
+  add({ id: 'heart', kind: 'heart', price: 95, max: 99, name: 'Spare heart', text: 'Win back a lost heart.' });
 
   const upgradeById = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
 
+  // A match scores chips × mult. `steps` lists each contribution in the order the
+  // screen plays them: cards add chips, differing traits and combos add mult.
   function scoreSet(cards, upgrades) {
-    const base = 10 + 3 * ATTRS.filter((k) => !same(cards, k)).length;
-    let bonus = 5 * cards.filter((c) => EXTRA_SHAPES.includes(c.shape)).length;
-    let mult = 1;
-    for (const [id, level] of Object.entries(upgrades)) {
-      const u = upgradeById[id];
-      if (!u || !level) continue;
-      if (u.kind === 'card') bonus += cards.filter((c) => c[u.attr] === u.value).length * u.per * level;
-      if (u.kind === 'combo' && u.test(cards)) mult += u.mult * level;
-    }
-    return { base, bonus, mult, total: Math.round((base + bonus) * mult) };
+    const steps = [];
+    const owned = Object.entries(upgrades).map(([id, level]) => [upgradeById[id], level]).filter(([u, l]) => u && l);
+    let chips = 0;
+    let mult = 0;
+    cards.forEach((card, i) => {
+      let add = CONFIG.cardChips + (EXTRA_SHAPES.includes(card.shape) ? 3 : 0);
+      const names = [];
+      for (const [u, level] of owned)
+        if (u.kind === 'card' && card[u.attr] === u.value) { add += u.per * level; names.push(u.name); }
+      chips += add;
+      steps.push({ card: i, chips: add, label: names.join(' + ') || 'Card' });
+    });
+    for (const k of ATTRS)
+      if (!same(cards, k)) { mult += 1; steps.push({ mult: 1, label: `${cap(TRAIT[k])}s differ` }); }
+    for (const [u, level] of owned)
+      if (u.kind === 'combo' && u.mult && u.test(cards)) {
+        mult += u.mult * level;
+        steps.push({ mult: u.mult * level, label: u.name });
+      }
+    for (const [u, level] of owned)
+      if (u.kind === 'combo' && u.times && u.test(cards)) {
+        const times = 1 + u.times * level;
+        mult *= times;
+        steps.push({ times, label: u.name });
+      }
+    return { chips, mult, total: Math.round(chips * mult), steps };
   }
 
   const priceOf = (u, upgrades) =>

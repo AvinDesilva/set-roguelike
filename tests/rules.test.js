@@ -27,12 +27,26 @@ test('every board has distinct cards and enough matches', () => {
     }
 });
 
-test('upgrades raise the value of colors, shapes and combos', () => {
-  assert.strictEqual(R.scoreSet(ladder, {}).total, 16);
-  assert.strictEqual(R.scoreSet(ladder, { 'color-red': 1 }).total, 28);
-  assert.strictEqual(R.scoreSet(ladder, { 'shape-circle': 2 }).total, 24);
-  assert.strictEqual(R.scoreSet(ladder, { onehue: 1 }).total, 26);
-  assert.strictEqual(R.scoreSet(ladder, { prism: 1 }).total, 16);
+test('a match scores chips times mult, raised by upgrades', () => {
+  const score = (u) => R.scoreSet(ladder, u);
+  assert.deepStrictEqual([score({}).chips, score({}).mult, score({}).total], [15, 2, 30]);
+  assert.strictEqual(score({ 'color-red': 1 }).total, 48);
+  assert.strictEqual(score({ 'shape-circle': 2 }).total, 42);
+  assert.strictEqual(score({ onehue: 1 }).total, 60);
+  assert.strictEqual(score({ prism: 1 }).total, 30);
+  const allDiff = [card(1, 'circle', 'red', 'solid'), card(2, 'square', 'blue', 'striped'), card(3, 'triangle', 'gold', 'outlined')];
+  assert.strictEqual(R.scoreSet(allDiff, { spectrum: 1, prism: 1 }).total, 15 * 7.5 + 0.5 | 0);
+});
+
+test('the scoring steps add up to the total', () => {
+  const r = R.scoreSet(ladder, { 'color-red': 2, onehue: 1, echo: 1 });
+  let chips = 0;
+  let mult = 0;
+  for (const s of r.steps) {
+    chips += s.chips || 0;
+    mult = s.times ? mult * s.times : mult + (s.mult || 0);
+  }
+  assert.strictEqual(Math.round(chips * mult), r.total);
 });
 
 test('shop only offers what a player can use', () => {
@@ -47,11 +61,11 @@ test('shop only offers what a player can use', () => {
 });
 
 test('deep floors need a more valuable match, and every board has one', () => {
-  assert.deepStrictEqual([1, 3, 6, 9, 16].map(R.minimumFor), [0, 16, 19, 22, 22]);
+  assert.deepStrictEqual([1, 3, 6, 9, 16].map(R.minimumFor), [0, 30, 45, 60, 60]);
   const rng = seeded(11);
   for (const mode of ['classic', 'strict'])
     for (let i = 0; i < 100; i++) {
-      const counts = (cards) => R.scoreSet(cards, {}).total >= 22;
+      const counts = (cards) => R.scoreSet(cards, {}).total >= 60;
       const board = R.dealBoard(R.BASE_SHAPES, mode, rng, counts);
       assert.ok(R.findSets(board, mode).some((s) => counts(s.map((n) => board[n]))));
     }
