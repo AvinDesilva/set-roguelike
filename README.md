@@ -1,6 +1,6 @@
 # Shape triples: roguelike
 
-A pass-the-phone card-matching game for two to five players. Each player gets a fresh, timed board, finds one match, and spends the points in their own shop.
+A card-matching game to play solo or pass around among up to five players. Each player gets a fresh, timed board, finds one match, and spends the points in their own shop.
 
 ## Play
 
@@ -14,6 +14,7 @@ Open `index.html` in a browser. There is nothing to build or install.
 - A match scores 10, plus 3 per trait that differs, plus card bonuses, times combo multipliers.
 - Shop: color dyes, shape charms, fill polishes, combos, two new shapes (star, hexagon), hourglass, lantern, spare heart.
 - Highest score among the players still standing wins.
+- Solo: survive every floor and beat your best score for that setup.
 
 ## Code
 

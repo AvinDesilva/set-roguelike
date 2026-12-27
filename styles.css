@@ -222,3 +222,4 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
   .play .turnbar .hearts { font-size: 12px; letter-spacing: 0; }
   .play .tools p { flex-basis: 100%; order: -1; }
 }
+.big { font-size: 96px; font-weight: 600; line-height: 1; color: var(--gold); }

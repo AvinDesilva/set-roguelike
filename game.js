@@ -20,6 +20,9 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const nameOf = (i) => S.names[i] || 'Player ' + (i + 1);
   const me = () => S.g.players[S.g.turn];
+  const solo = () => S.g.players.length === 1;
+  // Solo best scores are kept per setup, so short and long runs don't compete.
+  const bestKey = () => `${S.g.floors}-${S.g.mode}-${S.g.secs}`;
   const hearts = (n) => '♥'.repeat(n) + `<span class="lost">${'♥'.repeat(CONFIG.hearts - n)}</span>`;
   const fullTime = () => R.turnSeconds(S.g.secs, S.g.floor, me().upgrades) * 1000;
 
@@ -172,8 +175,16 @@
     while (next < g.players.length && g.players[next].hearts <= 0) next++;
     if (next >= g.players.length) {
       // Floor finished: does the run go on?
-      if (g.players.filter((p) => p.hearts > 0).length <= 1 || g.floor >= g.floors) {
+      const alive = g.players.filter((p) => p.hearts > 0).length;
+      // A group game stops at one survivor; a solo run stops when the hearts are gone.
+      if (alive <= (solo() ? 0 : 1) || g.floor >= g.floors) {
         g.over = true; g.phase = 'over';
+        if (solo()) {
+          const before = (S.best || {})[bestKey()] || 0;
+          g.record = g.players[0].total > before;
+          g.best = Math.max(before, g.players[0].total);
+          S.best = { ...S.best, [bestKey()]: g.best };
+        }
         return go('over');
       }
       g.floor++;
@@ -217,8 +228,8 @@
       const g = S.g;
       return `<section>
         <h1>Shape triples<small>roguelike</small></h1>
-        <p class="muted">Pass one phone around. Find a match on your own board, then spend your points making your next one worth more.</p>
-        <fieldset><legend>Players</legend>${seg('count', [2, 3, 4, 5].map((n) => [n, n]))}</fieldset>
+        <p class="muted">Play solo or pass one phone around. Find a match on your own board, then spend your points making your next one worth more.</p>
+        <fieldset><legend>Players</legend>${seg('count', [1, 2, 3, 4, 5].map((n) => [n, n]))}</fieldset>
         <fieldset><legend>Names</legend><div class="names">${SEATS.slice(0, S.count).map((c, i) =>
           `<input id="name${i}" data-name="${i}" style="--seat:${c}" maxlength="14" autocomplete="off"
             aria-label="Name of player ${i + 1}" value="${esc(S.names[i])}">`).join('')}</div></fieldset>
@@ -254,7 +265,7 @@
       const t = S.g.turnState;
       return `<section class="pass center" style="--seat:${SEATS[S.g.turn]}">
         <p class="floor">Floor ${S.g.floor} of ${S.g.floors}</p>
-        <p>${t.started ? 'Paused. Still your turn,' : 'Pass the phone to'}</p>
+        <p>${t.started ? 'Paused. Still your turn,' : solo() ? 'Get ready,' : 'Pass the phone to'}</p>
         <h1>${esc(p.name)}</h1>
         <p class="hearts">${hearts(p.hearts)}</p>
         <p><b>${p.total}</b> points · <b>${p.wallet}</b> to spend</p>
@@ -310,11 +321,22 @@
           ${items || '<p class="muted">Sold out.</p>'}
           <button data-act="reroll" ${p.wallet < S.g.shop.rerollCost ? 'disabled' : ''}>Restock (${S.g.shop.rerollCost})</button>
           ${chips(p)}`}
-        <div class="go"><button class="primary" data-act="done">Done, pass the phone</button></div>
+        <div class="go"><button class="primary" data-act="done">${!solo() ? 'Done, pass the phone'
+          : out || S.g.floor >= S.g.floors ? 'See results' : 'Next floor'}</button></div>
       </section>`;
     },
 
     over() {
+      if (solo()) {
+        const p = S.g.players[0];
+        return `<section class="center">
+          <h1>${p.hearts > 0 ? 'Run cleared!' : `Fell on floor ${S.g.floor}`}</h1>
+          <div class="big">${p.total}</div>
+          <p class="muted">${S.g.record ? 'New best for this setup' : `Best for this setup: ${S.g.best}`}</p>
+          ${chips(p)}
+          <button class="primary" data-act="menu">Play again</button>
+        </section>`;
+      }
       const ranked = S.g.players.slice().sort((a, b) => (b.hearts > 0) - (a.hearts > 0) || b.total - a.total);
       const tied = ranked.filter((p) => p.total === ranked[0].total && (p.hearts > 0) === (ranked[0].hearts > 0));
       return `<section class="center">
