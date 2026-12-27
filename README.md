@@ -14,7 +14,7 @@ Best scores and games in progress are saved in the browser, per web address.
 
 ## Biscuit
 
-Biscuit, a small dog in a robot walker, sets each floor's challenge and runs the shop. The art is in `dog.js`.
+Biscuit, a little robot pup, sets each floor's challenge and runs the shop. The art is in `dog.js`.
 
 ## Rules
 
@@ -22,10 +22,12 @@ Biscuit, a small dog in a robot walker, sets each floor's challenge and runs the
 - Floors come in acts of four, and the fourth is a boss floor.
 - What a match must be worth to count, by act (normal floors / boss): any / 30, then 30 / 45, then 45 / 60. A fourth act stays at 45 / 60. Upgrades count toward it.
 - Once per act you can skip a floor from the shop: no risk, but no points or shop either. Boss floors can't be skipped.
+- Each boss has its own gimmick, in a new order every run: Lights out (a dark row that moves), Zoomies (cards swap places), Short fuse (wrong picks cost 10 seconds), Power cut (no charms or hint) or Double fetch (find two matches).
 - Miss the clock and you lose a heart. Four misses and you are out.
 - The clock loses 3 seconds every 3 floors (never below 10, before upgrades).
 - A match scores chips × mult. Each card adds 5 chips plus bonuses. Each differing trait adds 1 mult, and combos add or multiply more.
-- Shop: color dyes, shape charms, fill polishes, combos, two new shapes (star, hexagon), hourglass, lantern, spare heart.
+- Shop: charms (pet gear that boosts colors, shapes, fills or combos, plus two new shapes and two tools) and spare hearts. A player holds three charms and can sell them for half.
+- In a group, a player far behind can buy a trick against the leader, and a distant last place gets +1 mult.
 - Highest score among the players still standing wins.
 - Solo: survive every floor and beat your best score for that setup.
 
