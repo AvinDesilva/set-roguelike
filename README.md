@@ -14,7 +14,7 @@ Best scores and games in progress are saved in the browser, per web address.
 
 ## Biscuit
 
-Biscuit, a small dog in a robot walker, sets each floor's challenge and runs the shop. The art is in `dog.js`.
+Biscuit, a little robot pup, sets each floor's challenge and runs the shop. The art is in `dog.js`.
 
 ## Rules
 
@@ -25,7 +25,8 @@ Biscuit, a small dog in a robot walker, sets each floor's challenge and runs the
 - Miss the clock and you lose a heart. Four misses and you are out.
 - The clock loses 3 seconds every 3 floors (never below 10, before upgrades).
 - A match scores chips × mult. Each card adds 5 chips plus bonuses. Each differing trait adds 1 mult, and combos add or multiply more.
-- Shop: color dyes, shape charms, fill polishes, combos, two new shapes (star, hexagon), hourglass, lantern, spare heart.
+- Shop: charms (pet gear that boosts colors, shapes, fills or combos, plus two new shapes and two tools) and spare hearts. A player holds three charms and can sell them for half.
+- In a group, a player far behind can buy a trick against the leader, and a distant last place gets +1 mult.
 - Highest score among the players still standing wins.
 - Solo: survive every floor and beat your best score for that setup.
 
