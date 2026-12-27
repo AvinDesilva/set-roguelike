@@ -84,13 +84,12 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
 .go { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 8px 0 calc(4px + env(safe-area-inset-bottom)); background: var(--bg); margin-top: auto; }
 .go button { flex: 1; }
 
-.pass { background: var(--seat); color: var(--bg); }
-.pass h1 { font-size: clamp(44px, 14vw, 72px); margin: 0; }
-.pass .floor { font-weight: 600; }
-.pass .muted { color: var(--bg); }
-.pass button { border-color: var(--bg); background: transparent; color: var(--bg); }
-.pass button.primary { background: var(--bg); color: var(--ink); }
-.pass .hearts { color: var(--bg); font-size: 24px; }
+.pass h1 { font-size: clamp(44px, 14vw, 72px); margin: 0; color: var(--seat); }
+.pass .floor { font-weight: 600; color: var(--seat); }
+.pass button.primary { background: var(--seat); border-color: var(--seat); color: var(--bg); }
+.pass button:not(.primary) { border-color: var(--seat); background: transparent; }
+.pass .hearts { color: var(--seat); font-size: 24px; }
+.hearts { color: var(--bg); font-size: 24px; }
 .pass .hearts .lost { opacity: 0.25; color: var(--bg); }
 .hearts { color: var(--red); letter-spacing: 2px; white-space: nowrap; }
 .hearts .lost { color: var(--line); }
@@ -104,8 +103,8 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
   display: flex;
   align-items: center;
   gap: 12px;
-  background: var(--seat);
-  color: var(--bg);
+  background: var(--surface);
+  border: 3px solid var(--seat);
   border-radius: 18px;
   min-height: 54px;
   padding: 4px 16px 10px;
@@ -113,12 +112,12 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
   font-weight: 600;
 }
 .turnbar .who { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.turnbar .hearts { color: var(--bg); font-size: 17px; }
-.turnbar .hearts .lost { color: var(--bg); opacity: 0.25; }
+.turnbar .who, .turnbar .hearts { color: var(--seat); }
+.turnbar .hearts { font-size: 17px; }
 .turnbar .clock { font-size: 30px; font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
-.turnbar i { position: absolute; left: 0; bottom: 0; height: 7px; background: var(--bg); }
-.turnbar.low i { background: #b3163a; }
-.turnbar.low .clock { color: #9c0f31; }
+.turnbar i { position: absolute; left: 0; bottom: 0; height: 7px; background: var(--seat); }
+.turnbar.low i { background: var(--red); }
+.turnbar.low .clock { color: var(--red); }
 
 .board {
   flex: 1;
@@ -186,7 +185,7 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
 .item .symbol { font-size: 30px; color: var(--peri); }
 .item .price, .price { display: inline-block; background: var(--gold); color: var(--bg); border-radius: 999px; padding: 3px 12px; font-weight: 600; font-size: 16px; }
 .ranks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.ranks li { display: flex; justify-content: space-between; background: var(--seat); color: var(--bg); border-radius: 16px; padding: 10px 16px; font-size: 20px; font-weight: 600; }
+.ranks li { display: flex; justify-content: space-between; background: var(--surface); border-left: 10px solid var(--seat); border-radius: 16px; padding: 10px 16px; font-size: 20px; font-weight: 600; }
 
 #toast {
   position: fixed;
