@@ -1,1 +1,28 @@
-# set-roguelike
+# Shape triples: roguelike
+
+A pass-the-phone card-matching game for two to five players. Each player gets a fresh, timed board, finds one match, and spends the points in their own shop.
+
+## Play
+
+Open `index.html` in a browser. There is nothing to build or install.
+
+## Rules
+
+- A run lasts 8, 12 or 16 floors. On each floor every player takes one turn.
+- Miss the clock and you lose a heart. Three misses and you are out.
+- The clock loses 3 seconds every 3 floors (never below 10, before upgrades).
+- A match scores 10, plus 3 per trait that differs, plus card bonuses, times combo multipliers.
+- Shop: color dyes, shape charms, fill polishes, combos, two new shapes (star, hexagon), hourglass, lantern, spare heart.
+- Highest score among the players still standing wins.
+
+## Code
+
+- `rules.js`: cards, matching, dealing, scoring, shop. Tuning numbers are in `CONFIG` and `UPGRADES`.
+- `game.js`: screens and turn flow.
+- `CONFIG.previewDuringHandoff`: set to `true` to let the next player study their board while taking the phone.
+
+## Test
+
+```
+node --test tests/rules.test.js
+```
