@@ -32,8 +32,9 @@ body::before {
 }
 #app { max-width: 480px; margin: 0 auto; }
 section {
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto; /* only a safety net for very small screens */
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -96,7 +97,7 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
 .chips { list-style: none; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .chips li { border: 2px solid currentColor; border-radius: 999px; padding: 2px 10px; font-size: 13px; margin: 0; opacity: 0.85; }
 
-.play { height: 100vh; height: 100dvh; min-height: 420px; gap: 8px; }
+.play { min-height: 420px; gap: 8px; }
 .turnbar {
   position: relative;
   overflow: hidden;
@@ -233,3 +234,64 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
 .node.target { background: var(--gold); border-color: var(--gold); color: var(--bg); }
 .node span { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; gap: 2px; }
 .node i { width: 6px; height: 6px; border-radius: 50%; background: var(--seat); }
+
+/* One-screen layout: tighter spacing everywhere. */
+section { gap: 8px; }
+section > * { flex-shrink: 0; }
+.play > .board { flex-shrink: 1; }
+.chips { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; max-width: 100%; }
+.chips li { white-space: nowrap; flex: none; }
+.pass h1, .pass p { flex-shrink: 0; }
+.menu h1 { font-size: 30px; margin: 0; }
+.menu h1 small { display: inline; font-size: 17px; margin-left: 8px; }
+.menu h2 { font-size: 18px; margin: 0; }
+.menu ul { font-size: 14px; }
+.menu li { margin-bottom: 2px; }
+.menu p { font-size: 14px; }
+.menu legend { font-size: 14px; margin-bottom: 3px; }
+.menu .seg button { min-height: 40px; }
+.menu .names { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.menu .names input { min-height: 40px; }
+.menu .example .card { height: 54px; }
+.tabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); }
+.tabs button { flex: 1; min-height: 38px; border: 0; background: transparent; }
+.tabs button[aria-pressed="true"] { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--peri); }
+.shop .turnbar { min-height: 42px; padding: 2px 14px; font-size: 18px; }
+.shop .result { font-size: 22px; }
+.shop h2 { font-size: 19px; margin: 0; }
+.shop .node { min-height: 32px; }
+.shop .map { gap: 5px; }
+.shop > .muted { font-size: 13px; line-height: 1.3; }
+.shop .items { flex: 1 1 0; min-height: 232px; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 6px; }
+.shop .item { min-height: 0; padding: 2px 10px; border-radius: 18px; line-height: 1.2; grid-template-columns: 34px 1fr auto; }
+.item .art .glyph { width: 28px; height: 28px; }
+.shop .item b + span { font-size: 12.5px; }
+.shop .chips li { font-size: 12px; }
+.go { padding: 0; }
+.go button { min-height: 48px; }
+.go .primary { font-size: 18px; }
+
+/* Short phones */
+@media (max-height: 620px) and (orientation: portrait) {
+  section { gap: 5px; padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .menu h1 { font-size: 24px; }
+  .menu legend { margin-bottom: 1px; font-size: 13px; }
+  .menu .seg button, .menu .names input, .tabs button { min-height: 33px; }
+  .menu ul, .menu p { font-size: 12.5px; line-height: 1.25; }
+  .menu .example .card { height: 40px; }
+  .go button { min-height: 42px; }
+  .shop .turnbar { min-height: 34px; font-size: 16px; }
+  .shop .result { font-size: 18px; }
+  .shop .node { min-height: 27px; }
+  .shop h2 { font-size: 16px; }
+  .shop .items { min-height: 184px; gap: 4px; }
+  .shop .item b + span { font-size: 11px; }
+  .shop .item b { font-size: 13px; }
+  .shop > .chips { display: none; }
+  .pass h1 { font-size: 40px; }
+}
+.ranks { gap: 6px; }
+@media (max-height: 620px) and (orientation: portrait) {
+  .ranks li { padding: 4px 12px; font-size: 17px; }
+  .center h1 { font-size: 34px; }
+}

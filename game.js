@@ -14,6 +14,7 @@
   };
   let view = 'menu'; // menu | pass | turn | shop | over
   let sel = [], hints = [], hinted = false, busy = false;
+  let tab = 'setup'; // setup | info, on the menu
   let due = 0, ticker = 0, toastTimer = 0, redraw = 0;
 
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* play unsaved */ } };
@@ -260,6 +261,37 @@
   }
 
   // ---------- screens ----------
+  function setup() {
+    const g = S.g;
+    const going = g && !g.over;
+    return `<fieldset><legend>Players</legend>${seg('count', [1, 2, 3, 4, 5].map((n) => [n, n]))}</fieldset>
+      <fieldset><legend>Names</legend><div class="names">${SEATS.slice(0, S.count).map((c, i) =>
+        `<input id="name${i}" data-name="${i}" style="--seat:${c}" maxlength="14" autocomplete="off"
+          aria-label="Name of player ${i + 1}" value="${esc(S.names[i])}">`).join('')}</div></fieldset>
+      <fieldset><legend>Matching rule</legend>${seg('mode', [['classic', 'Classic'], ['strict', 'All different']])}</fieldset>
+      <fieldset><legend>Seconds per turn</legend>${seg('secs', [[30, '30'], [60, '60'], [90, '90']])}</fieldset>
+      <fieldset><legend>Run length</legend>${seg('floors', [[8, '8 floors'], [12, '12 floors'], [16, '16 floors']])}</fieldset>
+      <div class="go">
+        ${going ? '<button class="primary" data-act="resume">Resume game</button>' : ''}
+        <button class="${going ? '' : 'primary'}" data-act="start">${g ? 'New game' : 'Deal the cards'}</button>
+      </div>`;
+  }
+
+  function info() {
+    return `<ul>
+        <li>Find one match on your own board before time runs out, or lose one of ${CONFIG.hearts} hearts.</li>
+        <li>Spend match points in your shop. Spending never lowers your score.</li>
+        <li>The clock shrinks, and from floor 3 a match must be worth a minimum.</li>
+        <li>Tap a later floor on the shop map to skip to it, without points or shop for the floors between.</li>
+        <li>One hint per turn.</li>
+      </ul>
+      <h2>What counts as a match</h2>
+      <p><b>Classic:</b> number, shape, color and fill are each all the same or all different.</p>
+      ${example([[1, 'circle', 'red', 'solid'], [2, 'square', 'red', 'solid'], [3, 'triangle', 'red', 'solid']])}
+      <p><b>All different:</b> number, shape and color must all differ. Fill doesn’t matter.</p>
+      ${example([[1, 'circle', 'red', 'solid'], [2, 'square', 'blue', 'striped'], [3, 'triangle', 'gold', 'outlined']])}`;
+  }
+
   const seg = (key, options) =>
     `<div class="seg">${options.map(([v, label]) =>
       `<button data-act="opt" data-key="${key}" data-v="${v}" aria-pressed="${S[key] === v}">${label}</button>`).join('')}</div>`;
@@ -269,39 +301,12 @@
 
   const screens = {
     menu() {
-      const g = S.g;
-      return `<section>
+      const tabs = `<div class="tabs">${[['setup', 'New game'], ['info', 'How to play']].map(([v, label]) =>
+        `<button data-act="tab" data-v="${v}" aria-pressed="${tab === v}">${label}</button>`).join('')}</div>`;
+      return `<section class="menu">
         <h1>Shape triples<small>roguelike</small></h1>
-        <p class="muted">Play solo or pass one phone around. Find a match on your own board, then spend your points making your next one worth more.</p>
-        <fieldset><legend>Players</legend>${seg('count', [1, 2, 3, 4, 5].map((n) => [n, n]))}</fieldset>
-        <fieldset><legend>Names</legend><div class="names">${SEATS.slice(0, S.count).map((c, i) =>
-          `<input id="name${i}" data-name="${i}" style="--seat:${c}" maxlength="14" autocomplete="off"
-            aria-label="Name of player ${i + 1}" value="${esc(S.names[i])}">`).join('')}</div></fieldset>
-        <fieldset><legend>Matching rule</legend>${seg('mode', [['classic', 'Classic'], ['strict', 'All different']])}</fieldset>
-        <p class="muted">${S.mode === 'classic'
-          ? 'Number, shape, color and fill must each be all the same or all different.'
-          : 'Number, shape and color must all be different on the three cards. Fill doesn’t matter.'}</p>
-        <fieldset><legend>Seconds per turn</legend>${seg('secs', [[30, '30'], [60, '60'], [90, '90']])}</fieldset>
-        <fieldset><legend>Run length</legend>${seg('floors', [[8, '8 floors'], [12, '12 floors'], [16, '16 floors']])}</fieldset>
-        <div class="go">
-          ${g && !g.over ? '<button class="primary" data-act="resume">Resume game</button>' : ''}
-          <button class="${g && !g.over ? '' : 'primary'}" data-act="start">${g ? 'New game' : 'Deal the cards'}</button>
-        </div>
-        <h2>How a run goes</h2>
-        <ul>
-          <li>Each turn you get a fresh board, hidden until you tap Start.</li>
-          <li>Find one match before the clock runs out, or lose a heart. Lose all ${CONFIG.hearts} and you’re out.</li>
-          <li>A match scores points. Spend them in your shop on dyes, charms, combos and new shapes. Spending never lowers your score.</li>
-          <li>Floors get harder. The clock loses ${CONFIG.squeezeSeconds} seconds every ${CONFIG.floorsPerSqueeze} floors, and from floor 3 a match has to be worth a minimum to count. Upgrades make that easier.</li>
-          <li>In the shop you can skip ahead on the map. Skipped floors can’t cost you a heart, but they give no points and no shop.</li>
-          <li>You get one hint per turn.</li>
-        </ul>
-        <h2>What counts as a match</h2>
-        <p>Cards vary by number, shape, color and fill. In the classic rule, each trait must be the same on all three cards or different on all three. With extra shapes, “different” means any three of them.</p>
-        ${example([[1, 'circle', 'red', 'solid'], [2, 'square', 'blue', 'striped'], [3, 'triangle', 'gold', 'outlined']])}
-        <p>A match in either rule: everything is different.</p>
-        ${example([[1, 'circle', 'red', 'solid'], [2, 'square', 'red', 'solid'], [3, 'triangle', 'red', 'solid']])}
-        <p>Classic match: color and fill are the same, number and shape are all different.</p>
+        ${tabs}
+        ${tab === 'info' ? info() : setup()}
       </section>`;
     },
 
@@ -357,7 +362,7 @@
           <span class="price">${price}</span>
         </button>`;
       }).join('');
-      return `<section>
+      return `<section class="shop">
         <div class="turnbar" style="--seat:${SEATS[S.g.turn]}"><span class="who">${esc(p.name)}</span>
           <span class="hearts">${hearts(Math.max(0, p.hearts))}</span></div>
         <p class="result ${score ? '' : 'fail'}">${score
@@ -365,11 +370,11 @@
           : out ? 'Out of hearts' : 'Time’s up. You lose a heart.'}</p>
         ${mapHTML()}
         ${stop ? '' : `<div class="row"><h2>Shop</h2><span class="price">${p.wallet} to spend</span></div>
-          ${items || '<p class="muted">Sold out.</p>'}
-          <button data-act="reroll" ${p.wallet < S.g.shop.rerollCost ? 'disabled' : ''}>Restock (${S.g.shop.rerollCost})</button>
+          <div class="items">${items || '<p class="muted">Sold out.</p>'}</div>
           ${chips(p)}`}
-        <div class="go"><button class="primary" data-act="done">${!stop && S.g.shop.next > p.floor + 1 ? `Skip to floor ${S.g.shop.next}`
-          : !solo() ? 'Done, pass the phone' : stop ? 'See results' : 'Next floor'}</button></div>
+        <div class="go">${stop ? '' : `<button data-act="reroll" ${p.wallet < S.g.shop.rerollCost ? 'disabled' : ''}>Restock (${S.g.shop.rerollCost})</button>`}
+          <button class="primary" data-act="done">${!stop && S.g.shop.next > p.floor + 1 ? `Skip to floor ${S.g.shop.next}`
+          : !solo() ? 'Pass phone' : stop ? 'See results' : 'Next floor'}</button></div>
       </section>`;
     },
 
@@ -403,6 +408,7 @@
   }
 
   const actions = {
+    tab(el) { tab = el.dataset.v; render(); },
     opt(el) {
       const { key, v } = el.dataset;
       S[key] = key === 'mode' ? v : +v;
@@ -413,6 +419,7 @@
     menu() {
       if (busy) return;
       pause();
+      tab = 'setup';
       go('menu');
     },
     ready: start,
