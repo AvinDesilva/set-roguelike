@@ -6,6 +6,12 @@ A roguelike card-matching game to play solo or pass around among up to five play
 
 Open `index.html` in a browser. There is nothing to build or install.
 
+## Hosting
+
+The game is static files, so any static host can serve it. `wrangler.jsonc` sets it up for Cloudflare: connect this repository in the Cloudflare dashboard and deploy with `npx wrangler deploy`. `.assetsignore` lists what stays off the public site.
+
+Best scores and games in progress are saved in the browser, per web address.
+
 ## Biscuit
 
 Biscuit, a small dog in a robot walker, sets each floor's challenge and runs the shop. The art is in `dog.js`.

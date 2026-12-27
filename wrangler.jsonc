@@ -1,0 +1,7 @@
+{
+  // Serves the game as static files on Cloudflare. There is no server code.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "terino",
+  "compatibility_date": "2026-12-27",
+  "assets": { "directory": "." }
+}
