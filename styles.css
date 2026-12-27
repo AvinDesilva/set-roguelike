@@ -316,3 +316,16 @@ section > * { flex-shrink: 0; }
 @keyframes slam { 20% { transform: translateX(-8px) scale(1.03); } 45% { transform: translateX(7px); } 70% { transform: translateX(-4px); } }
 @keyframes popup { from { opacity: 0; margin-top: 12px; } 25% { opacity: 1; margin-top: -4px; } 75% { opacity: 1; } to { opacity: 0; margin-top: -14px; } }
 @media (orientation: landscape) and (max-height: 520px) { .tally { grid-column: 2; grid-row: 2 / -1; height: auto !important; align-self: stretch; } .tally-sum b { font-size: 24px; } }
+
+/* Card switches: invisible, covering the whole card. */
+.card { cursor: pointer; border-style: solid; border-width: 3px; }
+.card input { position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); margin: 0; opacity: 0; cursor: pointer; touch-action: manipulation; }
+.card:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.card.sel { animation: jiggle 0.28s ease; }
+
+/* Dealing in */
+.enter > :not(.board):not(.items):not(.map):not(.ranks) { animation: deal 0.42s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+.enter .board .card, .enter .items .item, .enter .map .node, .enter .names input, .enter .example .card, .enter .ranks li, .enter .menu li, .enter .chips li { animation: deal 0.38s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
+@keyframes deal { from { opacity: 0; transform: translateY(18px) scale(0.7) rotate(-5deg); } }
+@keyframes jiggle { 25% { transform: scale(0.96) rotate(-4deg); } 55% { transform: scale(0.96) rotate(3deg); } 80% { transform: scale(0.96) rotate(-1deg); } }
+@media (prefers-reduced-motion: reduce) { .enter *, .enter > * { animation: none !important; } }

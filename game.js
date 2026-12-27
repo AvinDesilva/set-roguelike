@@ -43,11 +43,22 @@
       fill === 'solid' ? 'currentColor' : fill === 'striped' ? `url(#stripe-${color})` : 'none'}"/></svg>`;
   const say = (c) => `${c.count} ${c.color} ${c.fill} ${c.shape}${c.count > 1 ? 's' : ''}`;
   const cardHTML = (c, i, cls = '') =>
-    `<button class="card ${cls}" data-act="pick" data-i="${i}" aria-label="${say(c)}">${
-      glyph(c.shape, c.color, c.fill).repeat(c.count)}</button>`;
-  const boardHTML = (mark = 'sel') =>
+    `<label class="card ${cls}" data-act="pick" data-i="${i}">${glyph(c.shape, c.color, c.fill).repeat(c.count)}
+      <input type="checkbox" switch aria-label="${say(c)}" ${cls.includes('sel') ? 'checked' : ''} ${i < 0 ? 'disabled' : ''}></label>`;
+  const boardHTML = () =>
     `<div class="board">${S.g.turnState.board.map((c, i) =>
-      cardHTML(c, i, sel.includes(i) ? mark : hints.includes(i) ? 'hint' : '')).join('')}</div>`;
+      cardHTML(c, i, sel.includes(i) ? 'sel' : hints.includes(i) ? 'hint' : '')).join('')}</div>`;
+
+  function mark(picked = 'sel') {
+    app.querySelectorAll('.board .card').forEach((el) => {
+      const i = +el.dataset.i;
+      const on = sel.includes(i);
+      el.classList.remove('sel', 'good', 'bad', 'hint');
+      if (on) el.classList.add(picked);
+      else if (hints.includes(i)) el.classList.add('hint');
+      el.querySelector('input').checked = on;
+    });
+  }
 
   function chips(p) {
     const owned = Object.entries(p.upgrades).filter(([, l]) => l);
@@ -232,20 +243,23 @@
     clearTimeout(redraw);
     const at = sel.indexOf(i);
     if (at >= 0) sel.splice(at, 1);
-    else sel.push(i);
-    if (sel.length < 3) return render();
+    else {
+      sel.push(i);
+      navigator.vibrate?.(15);
+    }
+    if (sel.length < 3) return mark();
     const cards = sel.map((n) => S.g.turnState.board[n]);
     const reason = R.why(cards, S.g.mode);
     const value = reason ? 0 : worth(cards);
     const need = R.minimumFor(me().floor);
     if (!reason && value >= need) {
-      render('good');
+      mark('good');
       return finish(R.scoreSet(cards, me().upgrades));
     }
-    render('bad');
+    mark('bad');
     sel = [];
     toast(reason || `A match, but worth ${value}. This floor needs ${need}.`, 1800, true);
-    redraw = setTimeout(() => { if (view === 'turn' && !busy && !sel.length) render(); }, 700);
+    redraw = setTimeout(() => { if (view === 'turn' && !busy && !sel.length) mark(); }, 700);
   }
 
   function hint() {
@@ -417,7 +431,7 @@
       </section>`;
     },
 
-    turn(mark) {
+    turn() {
       const g = S.g;
       const t = g.turnState;
       return `<section class="play">
@@ -426,7 +440,7 @@
           <span class="clock" id="time">${Math.ceil(t.left / 1000)}</span>
           <i id="timebar" style="width:${(100 * t.left) / fullTime()}%"></i>
         </div>
-        ${boardHTML(mark)}
+        ${boardHTML()}
         <div class="scores">${g.players.map((p, i) =>
           `<div style="--seat:${SEATS[i]}" class="${p.hearts ? '' : 'out'}"><span>${esc(p.name)}</span><b>${p.total}</b></div>`).join('')}</div>
         <div class="tools"><button data-act="menu">Menu</button><p>Floor ${me().floor}/${g.floors}${R.minimumFor(me().floor) ? `<br>needs ${R.minimumFor(me().floor)}+` : ''}</p>
@@ -491,11 +505,23 @@
     },
   };
 
+  const DEALT = '.board .card, .items .item, .map .node, .names input, .example .card, .ranks li, .menu li, .chips li';
   let shown = '';
-  function render(mark) {
-    app.innerHTML = screens[view](mark);
+  let settle = 0;
+  function render() {
+    app.innerHTML = screens[view]();
     app.dataset.screen = view;
-    if (view !== shown) { shown = view; window.scrollTo(0, 0); }
+    const key = view === 'menu' ? `menu-${tab}` : view === 'shop' ? `shop-${S.g.shop.rerollCost}` : view;
+    if (key === shown) return;
+    shown = key;
+    window.scrollTo(0, 0);
+    const section = app.querySelector('section');
+    section.classList.add('enter');
+    [...section.children].forEach((el, i) => el.style.setProperty('--i', i));
+    section.querySelectorAll(DEALT).forEach((el, i) => el.style.setProperty('--i', i));
+    clearTimeout(settle);
+    // Drop the class once dealt, so it cannot override the scoring twitches.
+    settle = setTimeout(() => section.classList.remove('enter'), 1100);
   }
 
   const actions = {
@@ -524,6 +550,8 @@
 
   app.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
+    // A click on a card's label is followed by one on its switch; act on that one only.
+    if (el?.classList.contains('card') && e.target.tagName !== 'INPUT') return;
     if (el && !el.disabled) actions[el.dataset.act](el);
   });
   app.addEventListener('input', (e) => {
