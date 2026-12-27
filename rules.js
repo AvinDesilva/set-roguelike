@@ -10,9 +10,13 @@
     squeezeSeconds: 3,
     floorsPerSqueeze: 3,
     minSeconds: 10,
-    // From these floors on, a match only counts if it is worth this much. Upgrades
-    // raise what matches are worth, so they make deep floors easier. [floor, points]
-    minimums: [[9, 60], [6, 45], [3, 30]],
+    // A run is split into acts. The last floor of each is a boss floor, which can't be
+    // skipped, and at most one other floor per act can be.
+    floorsPerAct: 4,
+    // What a match must be worth to count, per act: [normal floors, boss floor].
+    // Upgrades raise what matches are worth, so they make deep floors easier.
+    // Keep these at 60 or less, the best a match can score without upgrades.
+    minimums: [[0, 30], [30, 45], [45, 60], [45, 60]],
     // Every card in a match is worth this many chips before upgrades.
     cardChips: 5,
     // false: the next player's board stays hidden until they tap Start.
@@ -208,12 +212,18 @@
       base - CONFIG.squeezeSeconds * Math.floor((floor - 1) / CONFIG.floorsPerSqueeze)) +
     8 * (upgrades.hourglass || 0);
 
-  const minimumFor = (floor) => (CONFIG.minimums.find(([from]) => floor >= from) || [0, 0])[1];
+  const actOf = (floor) => Math.ceil(floor / CONFIG.floorsPerAct);
+  const isBoss = (floor) => floor % CONFIG.floorsPerAct === 0;
+  const minimumFor = (floor) =>
+    CONFIG.minimums[Math.min(actOf(floor), CONFIG.minimums.length) - 1][isBoss(floor) ? 1 : 0];
+  // `path` holds what happened on each floor so far, starting with floor 1.
+  const canSkip = (floor, path) =>
+    !isBoss(floor) && !path.some((state, i) => state === 'skip' && actOf(i + 1) === actOf(floor));
 
   const api = {
     CONFIG, BASE_SHAPES, EXTRA_SHAPES, COLORS, FILLS, ATTRS, UPGRADES, upgradeById,
     cardKey, why, isSet, findSets, shapesFor, makeDeck, makeSet, plantBoard, dealBoard,
-    scoreSet, priceOf, canOffer, rollShop, turnSeconds, minimumFor,
+    scoreSet, priceOf, canOffer, rollShop, turnSeconds, minimumFor, actOf, isBoss, canSkip,
   };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Rules = api;

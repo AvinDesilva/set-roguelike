@@ -288,8 +288,10 @@
     const g = S.g;
     const p = me();
     if (p.hearts > 0 && !p.done) {
-      for (let f = p.floor + 1; f < g.shop.next; f++) p.path[f - 1] = 'skip';
-      p.floor = g.shop.next;
+      let next = p.floor + 1;
+      // Checked again here, as a game saved under older rules may ask for a longer jump.
+      if (g.shop.next > next && R.canSkip(next, p.path)) p.path[next++ - 1] = 'skip';
+      p.floor = next;
     }
     const alive = g.players.filter((x) => x.hearts > 0).length;
     // A group game stops at one survivor; a solo run stops when the hearts are gone.
@@ -311,10 +313,15 @@
     prepare();
   }
 
-  // Tapping a later floor on the map picks where to go; floors in between are skipped.
+  // The floors a player may move to: the next one, or the one after it to skip.
+  function reachable(p) {
+    const next = p.floor + 1;
+    if (p.hearts <= 0 || p.done) return [];
+    return R.canSkip(next, p.path) ? [next, next + 1] : [next];
+  }
+
   function jump(floor) {
-    const p = me();
-    if (floor <= p.floor || floor > S.g.floors) return;
+    if (!reachable(me()).includes(floor)) return;
     S.g.shop.next = floor;
     go('shop');
   }
@@ -322,25 +329,29 @@
   function mapHTML() {
     const g = S.g;
     const p = me();
-    const next = g.shop.next;
-    const open = p.hearts > 0 && !p.done;
-    const nodes = Array.from({ length: g.floors }, (_, k) => {
-      const floor = k + 1;
-      const state = p.path[k]
-        || (open && floor > p.floor && floor < next ? 'skip' : '');
-      const target = open && floor === next;
+    const can = reachable(p);
+    const next = can.includes(g.shop.next) ? g.shop.next : p.floor + 1;
+    const skipped = next - p.floor - 1;
+    const node = (floor) => {
+      const state = p.path[floor - 1] || (can.length && floor > p.floor && floor < next ? 'skip' : '');
+      const target = can.length && floor === next;
+      const boss = R.isBoss(floor);
       const others = g.players.map((o, i) => (o !== p && o.hearts > 0 && o.floor === floor
         ? `<i style="--seat:${SEATS[i]}"></i>` : '')).join('');
-      const label = `Floor ${floor}${state ? `, ${state === 'clear' ? 'cleared' : state === 'miss' ? 'missed' : 'skipped'}` : ''}`;
-      return `<button class="node ${state} ${floor === p.floor ? 'here' : ''} ${target ? 'target' : ''}" data-act="jump"
-        data-floor="${floor}" aria-label="${label}" aria-pressed="${target}" ${open && floor > p.floor ? '' : 'disabled'}>${floor}${
-        others ? `<span>${others}</span>` : ''}</button>`;
-    }).join('');
-    const skipped = next - p.floor - 1;
-    return `<div class="map" style="--cols:${g.floors > 8 ? g.floors / 2 : g.floors}">${nodes}</div>
-      ${open ? `<p class="muted">Floor ${next}: ${timeOn(next)} seconds, ${needs(next)}. ${
-        skipped ? `Skipping ${skipped}: no points or shop for ${skipped > 1 ? 'those floors' : 'that floor'}.`
-          : next < g.floors ? 'Tap a later floor to skip ahead.' : ''}</p>` : ''}`;
+      const label = `${boss ? 'Boss floor' : 'Floor'} ${floor}${
+        state ? `, ${state === 'clear' ? 'cleared' : state === 'miss' ? 'missed' : 'skipped'}` : ''}`;
+      return `<button class="node ${state} ${boss ? 'boss' : ''} ${floor === p.floor ? 'here' : ''} ${target ? 'target' : ''}"
+        data-act="jump" data-floor="${floor}" aria-label="${label}" aria-pressed="${!!target}" ${
+        can.includes(floor) ? '' : 'disabled'}>${floor}${others ? `<span>${others}</span>` : ''}</button>`;
+    };
+    const size = CONFIG.floorsPerAct;
+    const acts = Array.from({ length: g.floors / size }, (_, a) =>
+      `<div class="act">${Array.from({ length: size }, (_, k) => node(a * size + k + 1)).join('')}</div>`).join('');
+    const about = skipped ? `Skipping floor ${next - 1}: no points or shop for it.`
+      : can.length > 1 ? `Tap ${next + 1} to skip floor ${next}. One skip per act.`
+      : R.isBoss(next) ? 'No skipping a boss.' : 'This act’s skip is used.';
+    return `<div class="map">${acts}</div>
+      ${can.length ? `<p class="muted">${R.isBoss(next) ? 'Boss floor' : 'Floor'} ${next}: ${timeOn(next)} seconds, ${needs(next)}. ${about}</p>` : ''}`;
   }
 
   function buy(id) {
@@ -376,6 +387,7 @@
     if (S.g.turnState.started) return host('idle', 'Catching your breath? Your cards are waiting.');
     const need = R.minimumFor(me().floor);
     const what = need ? `a match worth ${need}` : 'one match';
+    if (R.isBoss(me().floor)) return host('smug', `Boss floor. No sneaking past me. Find ${what}.`);
     return host('smug', line([
       `Find ${what}. Bet you can’t.`,
       `I hid ${what} in there. Go fetch.`,
@@ -419,8 +431,9 @@
         <li>Find one match on your own board before time runs out, or lose one of ${CONFIG.hearts} hearts.</li>
         <li>A match scores chips × mult. Cards add chips, and each differing trait adds mult.</li>
         <li>Spend points in your shop. Spending never lowers your score.</li>
-        <li>The clock shrinks, and from floor 3 a match must be worth a minimum.</li>
-        <li>Tap a later floor on the shop map to skip to it, without points or shop for the floors between.</li>
+        <li>The clock shrinks, and from floor ${CONFIG.floorsPerAct} a match must be worth a minimum.</li>
+        <li>Every ${CONFIG.floorsPerAct}th floor is a boss floor, with a higher minimum.</li>
+        <li>Once per act, you can skip a floor from the shop map, without its points or shop. Boss floors can’t be skipped.</li>
         <li>One hint per turn. Tap during scoring to hurry it.</li>
       </ul>
       <h2>What counts as a match</h2>
@@ -452,7 +465,7 @@
       const p = me();
       const t = S.g.turnState;
       return `<section class="pass center" style="--seat:${SEATS[S.g.turn]}">
-        <p class="floor">Floor ${p.floor} of ${S.g.floors}: ${needs(p.floor)}</p>
+        <p class="floor">${R.isBoss(p.floor) ? 'Boss floor' : 'Floor'} ${p.floor} of ${S.g.floors}: ${needs(p.floor)}</p>
         ${challenge()}
         <p>${t.started ? 'Paused. Still your turn,' : solo() ? 'Get ready,' : 'Pass the phone to'}</p>
         <h1>${esc(p.name)}</h1>
@@ -477,7 +490,7 @@
         ${boardHTML()}
         <div class="scores">${g.players.map((p, i) =>
           `<div style="--seat:${SEATS[i]}" class="${p.hearts ? '' : 'out'}"><span>${esc(p.name)}</span><b>${p.total}</b></div>`).join('')}</div>
-        <div class="tools"><button data-act="menu">Menu</button><p>${Dog('smug', true)}<span>Floor ${me().floor}/${g.floors}${R.minimumFor(me().floor) ? `<br>needs ${R.minimumFor(me().floor)}+` : ''}</span></p>
+        <div class="tools"><button data-act="menu">Menu</button><p>${Dog('smug', true)}<span>${R.isBoss(me().floor) ? 'Boss' : 'Floor'} ${me().floor}/${g.floors}${R.minimumFor(me().floor) ? `<br>needs ${R.minimumFor(me().floor)}+` : ''}</span></p>
           <button data-act="hint" ${hinted ? 'disabled' : ''}>Hint</button></div>
       </section>`;
     },

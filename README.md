@@ -13,8 +13,9 @@ Biscuit, a small dog in a robot walker, sets each floor's challenge and runs the
 ## Rules
 
 - A run lasts 8, 12 or 16 floors. Players take turns, each climbing their own map.
-- From floor 3 a match must be worth 30 to count, 45 from floor 6 and 60 from floor 9. Upgrades count toward it.
-- In the shop you can skip ahead: no risk on skipped floors, but no points or shop either.
+- Floors come in acts of four, and the fourth is a boss floor.
+- What a match must be worth to count, by act (normal floors / boss): any / 30, then 30 / 45, then 45 / 60. A fourth act stays at 45 / 60. Upgrades count toward it.
+- Once per act you can skip a floor from the shop: no risk, but no points or shop either. Boss floors can't be skipped.
 - Miss the clock and you lose a heart. Four misses and you are out.
 - The clock loses 3 seconds every 3 floors (never below 10, before upgrades).
 - A match scores chips × mult. Each card adds 5 chips plus bonuses. Each differing trait adds 1 mult, and combos add or multiply more.

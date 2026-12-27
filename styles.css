@@ -224,9 +224,11 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
 }
 .big { font-size: 96px; font-weight: 600; line-height: 1; color: var(--gold); }
 
-.map { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px; }
+.map { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.act { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .node { position: relative; min-height: 40px; padding: 0; border-radius: 14px; background: var(--surface); }
 .node:disabled { opacity: 1; }
+.node.boss { border-color: var(--peri); border-radius: 6px; }
 .node.clear { border-color: #7be0a4; color: #7be0a4; }
 .node.miss { border-color: var(--red); color: var(--red); }
 .node.skip { border-style: dashed; background: transparent; color: var(--muted); }
