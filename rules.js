@@ -29,6 +29,10 @@
     // Last place and this far behind the leader: bonus mult on every match.
     underdogGap: 60,
     underdogMult: 1,
+    // Boss gimmicks, in seconds.
+    darkEvery: 4,
+    zoomEvery: 8,
+    fuseCost: 10,
     // false: the next player's board stays hidden until they tap Start.
     // true: they may study it while taking the phone.
     previewDuringHandoff: false,
@@ -123,11 +127,11 @@
 
   // Extra shapes make random matches rarer, so deals are retried until the board
   // holds enough of them, and planted by hand if luck never cooperates.
-  // `counts` says whether a match is good enough for the floor; at least one must be.
-  function dealBoard(shapes, mode, rng = Math.random, counts = () => true) {
+  // `counts` says whether a match is good enough for the floor; at least `want` must be.
+  function dealBoard(shapes, mode, rng = Math.random, counts = () => true, want = 1) {
     const playable = (board) => {
       const sets = findSets(board, mode);
-      return sets.length >= CONFIG.minSets && sets.some((s) => counts(s.map((i) => board[i])));
+      return sets.length >= CONFIG.minSets && sets.filter((s) => counts(s.map((i) => board[i]))).length >= want;
     };
     const deck = makeDeck(shapes);
     for (let attempt = 0; attempt < 100; attempt++) {
@@ -253,6 +257,27 @@
     return offers.map((u) => u.id);
   }
 
+  // ---------- bosses ----------
+  const GIMMICKS = {
+    dark: { name: 'Lights out', text: `One row is always dark, and the dark moves every ${CONFIG.darkEvery} seconds.` },
+    zoom: { name: 'Zoomies', text: `Cards swap places every ${CONFIG.zoomEvery} seconds.` },
+    fuse: { name: 'Short fuse', text: `Every wrong pick burns ${CONFIG.fuseCost} seconds.` },
+    jam: { name: 'Power cut', text: 'Your charms and hint are switched off.' },
+    fetch: { name: 'Double fetch', text: 'Find two different matches. The better one scores.' },
+  };
+
+  // One gimmick per boss, in a new order every run and never twice in one.
+  const rollBosses = (floors, rng = Math.random) =>
+    shuffle(Object.keys(GIMMICKS), rng).slice(0, floors / CONFIG.floorsPerAct);
+
+  // Where each card of the board goes when some of them swap: three pairs trade places.
+  function zoomies(size, rng = Math.random) {
+    const to = Array.from({ length: size }, (_, i) => i);
+    const picked = shuffle(to, rng).slice(0, 6);
+    for (let k = 0; k < 6; k += 2) [to[picked[k]], to[picked[k + 1]]] = [picked[k + 1], picked[k]];
+    return to;
+  }
+
   // ---------- catch-up ----------
   const TRICKS = {
     mud: { name: 'Muddy paws', text: 'Three of their cards stay muddy for half the clock.',
@@ -286,10 +311,12 @@
     return best === null || players[best].hex ? null : best;
   }
 
-  function rollTrick(players, i, rng = Math.random) {
+  // `charmsOff` says a player's coming turn has no charms anyway, so chewing one is no use.
+  function rollTrick(players, i, rng = Math.random, charmsOff = () => false) {
     const target = players[i].hearts > 0 && !players[i].done ? trickTarget(players, i) : null;
     if (target === null) return null;
-    const ids = Object.keys(TRICKS).filter((id) => id !== 'chew' || chewable(players[target].upgrades).length);
+    const ids = Object.keys(TRICKS).filter((id) => id !== 'chew'
+      || (chewable(players[target].upgrades).length && !charmsOff(players[target])));
     const free = players[target].total - players[i].total >= CONFIG.freeTrickGap;
     return { id: shuffle(ids, rng)[0], target, price: free ? 0 : CONFIG.trickPrice };
   }
@@ -326,7 +353,7 @@
     CONFIG, BASE_SHAPES, EXTRA_SHAPES, COLORS, FILLS, ATTRS, UPGRADES, upgradeById,
     cardKey, why, isSet, findSets, shapesFor, makeDeck, makeSet, plantBoard, dealBoard,
     heldIds, slotsFull, needsSlot, sellValue, sellBlock, TRICKS, chewable, chewPick, activeUpgrades,
-    trickTarget, rollTrick, isUnderdog, mudCards, leashed,
+    GIMMICKS, rollBosses, zoomies, trickTarget, rollTrick, isUnderdog, mudCards, leashed,
     scoreSet, priceOf, canOffer, rollShop, turnSeconds, minimumFor, actOf, isBoss, canSkip,
   };
   if (typeof module !== 'undefined') module.exports = api;

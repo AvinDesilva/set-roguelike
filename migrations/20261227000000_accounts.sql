@@ -26,7 +26,7 @@ create table public.terino_scores (
   floors smallint not null check (floors in (8, 12, 16)),
   mode text not null check (mode in ('classic', 'strict')),
   secs smallint not null check (secs in (30, 60, 90)),
-  score integer not null check (score >= 0 and score <= floors * 1500),
+  score integer not null check (score >= 0 and score <= floors * 4000),
   cleared boolean not null,
   primary key (player, floors, mode, secs)
 );

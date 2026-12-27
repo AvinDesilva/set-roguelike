@@ -7,14 +7,19 @@
   const white = '#f4f6ff';
   const lit = '#4fe0e8';
 
-  // Drawn as lights on the screen.
-  const dots = (r) => `<g class="eyes" fill="${lit}" stroke="none"><circle cx="78" cy="68" r="${r}"/><circle cx="122" cy="68" r="${r}"/></g>`;
-  const glow = (d) => `<path d="${d}" fill="none" stroke="${lit}" stroke-width="6"/>`;
+  // Biscuit has no mouth: the two lights on the screen do all the talking.
+  const solid = (body) => `<g class="eyes" fill="${lit}" stroke="none">${body}</g>`;
+  const glint = (x, y) => `<circle cx="${x}" cy="${y}" r="3.5" fill="${white}"/>`;
+  const oval = (x) => `<ellipse cx="${x}" cy="76" rx="10" ry="15"/>${glint(x + 3, 69)}`;
+  // Half shut under a slanted lid, the inner corner lowest.
+  const squint = (x, tilt) => `<path d="M${x - 14} ${74 - tilt}L${x + 14} ${74 + tilt}A14 13 0 0 1 ${x - 14} ${74 - tilt}Z"/>`;
+  const arch = (x) => `<path d="M${x - 13} 83q13-24 26 0" fill="none" stroke="${lit}" stroke-width="8"/>`;
+  const wide = (x) => `<circle cx="${x}" cy="76" r="15"/><circle cx="${x}" cy="76" r="6" fill="${line}"/>${glint(x + 7, 69)}`;
   const FACES = {
-    idle: dots(8) + glow('M90 86q10 8 20 0'),
-    smug: glow('M68 66h20M112 66h20M89 88q14 5 24-6'),
-    happy: glow('M68 71q10-14 20 0M112 71q10-14 20 0M86 83q14 16 28 0'),
-    shock: dots(11) + `<circle cx="100" cy="89" r="6" fill="none" stroke="${lit}" stroke-width="5"/>`,
+    idle: solid(oval(78) + oval(122)),
+    smug: solid(squint(78, -4) + squint(122, 4)),
+    happy: arch(78) + arch(122),
+    shock: solid(wide(77) + wide(123)),
   };
 
   const head = (mood) => `<g class="dog-head">

@@ -342,7 +342,7 @@ section > * { flex-shrink: 0; }
 .bubble::after { border-width: 7px; border-left: 0; border-right-color: var(--surface); margin-top: -7px; }
 .host.bought .bubble { animation: thump 0.32s ease; }
 .dog-bob { animation: bob 2.4s ease-in-out infinite; }
-.dog .eyes { animation: blink 4s infinite; transform-origin: 100px 68px; }
+.dog .eyes { animation: blink 4s infinite; transform-origin: 100px 76px; }
 .dog .antenna { animation: sway 1.8s ease-in-out infinite; transform-origin: 144px 156px; }
 @keyframes bob { 50% { transform: translateY(5px); } }
 @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
@@ -418,6 +418,17 @@ section > * { flex-shrink: 0; }
 .go button.barred { opacity: 0.45; }
 .go button.refuse { opacity: 1; border-color: var(--red); color: var(--red); animation: refuse 0.5s ease; }
 @keyframes refuse { 15%, 55% { transform: translateX(-10px) rotate(-3deg); } 35%, 75% { transform: translateX(8px) rotate(3deg); } 90% { transform: translateX(-3px); } }
+
+/* Boss gimmicks */
+.note.boss { border-color: var(--gold); }
+.note.boss b { color: var(--gold); }
+.card.dark:not(.good) { background: #060919; }
+.card.dark:not(.good) .glyph { opacity: 0; }
+.card .glyph { transition: opacity 0.25s; }
+.turnbar .clock.burn { animation: burn 0.6s ease; }
+@keyframes burn { 0%, 60% { color: var(--red); transform: scale(1.5) rotate(-6deg); } }
+.tools p { flex: none; font-size: 14px; white-space: nowrap; }
+.tools button { padding: 6px 8px; }
 
 /* Friends tab */
 .field, .picks select { width: 100%; min-height: 46px; border: 3px solid var(--line); border-radius: 16px; padding: 0 12px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; }

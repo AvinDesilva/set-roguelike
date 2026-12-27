@@ -99,6 +99,35 @@ test('the underdog bonus is for a distant last place', () => {
   assert.strictEqual(R.scoreSet(ladder, {}, true).total, 45);
 });
 
+test('each boss in a run has a different gimmick', () => {
+  for (const floors of [8, 12, 16]) {
+    const bosses = R.rollBosses(floors, seeded(floors));
+    assert.strictEqual(new Set(bosses).size, floors / 4);
+    assert.ok(bosses.every((id) => R.GIMMICKS[id]));
+  }
+  const upgrades = { echo: 1 };
+  const players = [{ total: 100, hearts: 4, upgrades }, { total: 0, hearts: 4, upgrades: {} }];
+  for (let seed = 1; seed < 30; seed++) assert.notStrictEqual(R.rollTrick(players, 1, seeded(seed), () => true).id, 'chew');
+});
+
+test('zoomies swap three pairs and lose no card', () => {
+  const to = R.zoomies(12, seeded(3));
+  assert.strictEqual(new Set(to).size, 12);
+  assert.strictEqual(to.filter((now, was) => now !== was).length, 6);
+  to.forEach((now, was) => assert.strictEqual(to[now], was));
+});
+
+test('a Double fetch board has two matches that count', () => {
+  const rng = seeded(9);
+  const counts = (cards) => R.scoreSet(cards, {}).total >= 60;
+  for (const mode of ['classic', 'strict'])
+    for (const shapes of [R.BASE_SHAPES, ALL])
+      for (let i = 0; i < 25; i++) {
+        const board = R.dealBoard(shapes, mode, rng, counts, 2);
+        assert.ok(R.findSets(board, mode).filter((s) => counts(s.map((n) => board[n]))).length >= 2);
+      }
+});
+
 test('mud always leaves a counting match in the clear', () => {
   const rng = seeded(5);
   const counts = (cards) => R.scoreSet(cards, {}).total >= 60;
