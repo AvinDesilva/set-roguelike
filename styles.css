@@ -222,3 +222,14 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
   .play .tools p { flex-basis: 100%; order: -1; }
 }
 .big { font-size: 96px; font-weight: 600; line-height: 1; color: var(--gold); }
+
+.map { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px; }
+.node { position: relative; min-height: 40px; padding: 0; border-radius: 14px; background: var(--surface); }
+.node:disabled { opacity: 1; }
+.node.clear { border-color: #7be0a4; color: #7be0a4; }
+.node.miss { border-color: var(--red); color: var(--red); }
+.node.skip { border-style: dashed; background: transparent; color: var(--muted); }
+.node.here { background: var(--surface-2); box-shadow: 0 0 0 3px var(--ink); }
+.node.target { background: var(--gold); border-color: var(--gold); color: var(--bg); }
+.node span { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; gap: 2px; }
+.node i { width: 6px; height: 6px; border-radius: 50%; background: var(--seat); }

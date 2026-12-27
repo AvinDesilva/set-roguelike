@@ -24,7 +24,10 @@
   // Solo best scores are kept per setup, so short and long runs don't compete.
   const bestKey = () => `${S.g.floors}-${S.g.mode}-${S.g.secs}`;
   const hearts = (n) => '♥'.repeat(n) + `<span class="lost">${'♥'.repeat(CONFIG.hearts - n)}</span>`;
-  const fullTime = () => R.turnSeconds(S.g.secs, S.g.floor, me().upgrades) * 1000;
+  const timeOn = (floor) => R.turnSeconds(S.g.secs, floor, me().upgrades);
+  const fullTime = () => timeOn(me().floor) * 1000;
+  const worth = (cards) => R.scoreSet(cards, me().upgrades).total;
+  const needs = (floor) => (R.minimumFor(floor) ? `matches worth ${R.minimumFor(floor)}+` : 'any match');
 
   // ---------- cards ----------
   const PATHS = {
@@ -56,9 +59,10 @@
   // ---------- flow ----------
   function newGame() {
     S.g = {
-      mode: S.mode, secs: S.secs, floors: S.floors, floor: 1, turn: 0, over: false,
+      mode: S.mode, secs: S.secs, floors: S.floors, turn: 0, over: false,
       players: Array.from({ length: S.count }, (_, i) => ({
         name: nameOf(i), hearts: CONFIG.hearts, total: 0, wallet: 0, upgrades: {},
+        floor: 1, path: [], done: false,
       })),
     };
     prepare();
@@ -69,7 +73,8 @@
     const g = S.g;
     g.phase = 'pass';
     g.turnState = {
-      board: R.dealBoard(R.shapesFor(me().upgrades), g.mode),
+      board: R.dealBoard(R.shapesFor(me().upgrades), g.mode, Math.random,
+        (cards) => worth(cards) >= R.minimumFor(me().floor)),
       left: fullTime(), started: false,
     };
     sel = []; hints = []; hinted = false;
@@ -120,9 +125,11 @@
     const p = me();
     if (score) { p.total += score.total; p.wallet += score.total; }
     else p.hearts--;
+    p.path[p.floor - 1] = score ? 'clear' : 'miss';
+    p.done = p.floor >= S.g.floors;
     S.g.phase = 'shop';
     S.g.last = { score };
-    S.g.shop = { offers: R.rollShop(p, S.g.mode), rerollCost: 8 };
+    S.g.shop = { offers: R.rollShop(p, S.g.mode), rerollCost: 8, next: p.floor + 1 };
     save();
     toast(score ? `Match! +${score.total}` : 'Time’s up', 1100, !score);
     setTimeout(() => { busy = false; sel = []; hints = []; go('shop'); }, 1100);
@@ -138,13 +145,15 @@
     if (sel.length < 3) return render();
     const cards = sel.map((n) => S.g.turnState.board[n]);
     const reason = R.why(cards, S.g.mode);
-    if (!reason) {
+    const value = reason ? 0 : worth(cards);
+    const need = R.minimumFor(me().floor);
+    if (!reason && value >= need) {
       render('good');
       return finish(R.scoreSet(cards, me().upgrades));
     }
     render('bad');
     sel = [];
-    toast(reason, 1800, true);
+    toast(reason || `A match, but worth ${value}. This floor needs ${need}.`, 1800, true);
     redraw = setTimeout(() => { if (view === 'turn' && !busy && !sel.length) render(); }, 700);
   }
 
@@ -152,7 +161,7 @@
     if (view !== 'turn' || busy || hinted) return;
     const sets = R.findSets(S.g.turnState.board, S.g.mode);
     // Point at the most valuable match for this player.
-    const value = (s) => R.scoreSet(s.map((i) => S.g.turnState.board[i]), me().upgrades).total;
+    const value = (s) => worth(s.map((i) => S.g.turnState.board[i]));
     const best = sets.sort((a, b) => value(b) - value(a))[0];
     hinted = true;
     hints = best.slice(0, me().upgrades.lantern ? 2 : 1);
@@ -169,29 +178,64 @@
     toastTimer = setTimeout(() => (t.hidden = true), ms);
   }
 
+  // Players climb at their own pace, so turns go round whoever still has floors left.
   function advance() {
     const g = S.g;
-    let next = g.turn + 1;
-    while (next < g.players.length && g.players[next].hearts <= 0) next++;
-    if (next >= g.players.length) {
-      // Floor finished: does the run go on?
-      const alive = g.players.filter((p) => p.hearts > 0).length;
-      // A group game stops at one survivor; a solo run stops when the hearts are gone.
-      if (alive <= (solo() ? 0 : 1) || g.floor >= g.floors) {
-        g.over = true; g.phase = 'over';
-        if (solo()) {
-          const before = (S.best || {})[bestKey()] || 0;
-          g.record = g.players[0].total > before;
-          g.best = Math.max(before, g.players[0].total);
-          S.best = { ...S.best, [bestKey()]: g.best };
-        }
-        return go('over');
+    const p = me();
+    if (p.hearts > 0 && !p.done) {
+      for (let f = p.floor + 1; f < g.shop.next; f++) p.path[f - 1] = 'skip';
+      p.floor = g.shop.next;
+    }
+    const alive = g.players.filter((x) => x.hearts > 0).length;
+    // A group game stops at one survivor; a solo run stops when the hearts are gone.
+    const count = g.players.length;
+    const next = alive <= (solo() ? 0 : 1) ? undefined
+      : Array.from({ length: count }, (_, k) => (g.turn + 1 + k) % count)
+        .find((i) => g.players[i].hearts > 0 && !g.players[i].done);
+    if (next === undefined) {
+      g.over = true; g.phase = 'over';
+      if (solo()) {
+        const before = (S.best || {})[bestKey()] || 0;
+        g.record = g.players[0].total > before;
+        g.best = Math.max(before, g.players[0].total);
+        S.best = { ...S.best, [bestKey()]: g.best };
       }
-      g.floor++;
-      next = g.players.findIndex((p) => p.hearts > 0);
+      return go('over');
     }
     g.turn = next;
     prepare();
+  }
+
+  // Tapping a later floor on the map picks where to go; floors in between are skipped.
+  function jump(floor) {
+    const p = me();
+    if (floor <= p.floor || floor > S.g.floors) return;
+    S.g.shop.next = floor;
+    go('shop');
+  }
+
+  function mapHTML() {
+    const g = S.g;
+    const p = me();
+    const next = g.shop.next;
+    const open = p.hearts > 0 && !p.done;
+    const nodes = Array.from({ length: g.floors }, (_, k) => {
+      const floor = k + 1;
+      const state = p.path[k]
+        || (open && floor > p.floor && floor < next ? 'skip' : '');
+      const target = open && floor === next;
+      const others = g.players.map((o, i) => (o !== p && o.hearts > 0 && o.floor === floor
+        ? `<i style="--seat:${SEATS[i]}"></i>` : '')).join('');
+      const label = `Floor ${floor}${state ? `, ${state === 'clear' ? 'cleared' : state === 'miss' ? 'missed' : 'skipped'}` : ''}`;
+      return `<button class="node ${state} ${floor === p.floor ? 'here' : ''} ${target ? 'target' : ''}" data-act="jump"
+        data-floor="${floor}" aria-label="${label}" aria-pressed="${target}" ${open && floor > p.floor ? '' : 'disabled'}>${floor}${
+        others ? `<span>${others}</span>` : ''}</button>`;
+    }).join('');
+    const skipped = next - p.floor - 1;
+    return `<div class="map" style="--cols:${g.floors > 8 ? g.floors / 2 : g.floors}">${nodes}</div>
+      ${open ? `<p class="muted">Floor ${next}: ${timeOn(next)} seconds, ${needs(next)}. ${
+        skipped ? `Skipping ${skipped}: no points or shop for ${skipped > 1 ? 'those floors' : 'that floor'}.`
+          : next < g.floors ? 'Tap a later floor to skip ahead.' : ''}</p>` : ''}`;
   }
 
   function buy(id) {
@@ -248,7 +292,8 @@
           <li>Each turn you get a fresh board, hidden until you tap Start.</li>
           <li>Find one match before the clock runs out, or lose a heart. Lose all ${CONFIG.hearts} and you’re out.</li>
           <li>A match scores points. Spend them in your shop on dyes, charms, combos and new shapes. Spending never lowers your score.</li>
-          <li>The clock loses ${CONFIG.squeezeSeconds} seconds every ${CONFIG.floorsPerSqueeze} floors.</li>
+          <li>Floors get harder. The clock loses ${CONFIG.squeezeSeconds} seconds every ${CONFIG.floorsPerSqueeze} floors, and from floor 3 a match has to be worth a minimum to count. Upgrades make that easier.</li>
+          <li>In the shop you can skip ahead on the map. Skipped floors can’t cost you a heart, but they give no points and no shop.</li>
           <li>You get one hint per turn.</li>
         </ul>
         <h2>What counts as a match</h2>
@@ -264,7 +309,7 @@
       const p = me();
       const t = S.g.turnState;
       return `<section class="pass center" style="--seat:${SEATS[S.g.turn]}">
-        <p class="floor">Floor ${S.g.floor} of ${S.g.floors}</p>
+        <p class="floor">Floor ${p.floor} of ${S.g.floors}: ${needs(p.floor)}</p>
         <p>${t.started ? 'Paused. Still your turn,' : solo() ? 'Get ready,' : 'Pass the phone to'}</p>
         <h1>${esc(p.name)}</h1>
         <p class="hearts">${hearts(p.hearts)}</p>
@@ -288,7 +333,7 @@
         ${boardHTML(mark)}
         <div class="scores">${g.players.map((p, i) =>
           `<div style="--seat:${SEATS[i]}" class="${p.hearts ? '' : 'out'}"><span>${esc(p.name)}</span><b>${p.total}</b></div>`).join('')}</div>
-        <div class="tools"><button data-act="menu">Menu</button><p>Floor ${g.floor}/${g.floors}</p>
+        <div class="tools"><button data-act="menu">Menu</button><p>Floor ${me().floor}/${g.floors}${R.minimumFor(me().floor) ? `<br>needs ${R.minimumFor(me().floor)}+` : ''}</p>
           <button data-act="hint" ${hinted ? 'disabled' : ''}>Hint</button></div>
       </section>`;
     },
@@ -297,6 +342,7 @@
       const p = me();
       const { score } = S.g.last;
       const out = p.hearts <= 0;
+      const stop = out || p.done;
       const items = S.g.shop.offers.map((id) => {
         const u = R.upgradeById[id];
         const price = R.priceOf(u, p.upgrades);
@@ -317,12 +363,13 @@
         <p class="result ${score ? '' : 'fail'}">${score
           ? `Match! +${score.total}${score.mult > 1 ? ` <small>(${score.base + score.bonus} × ${+score.mult.toFixed(1)})</small>` : ''}`
           : out ? 'Out of hearts' : 'Time’s up. You lose a heart.'}</p>
-        ${out ? '' : `<div class="row"><h2>Shop</h2><span class="price">${p.wallet} to spend</span></div>
+        ${mapHTML()}
+        ${stop ? '' : `<div class="row"><h2>Shop</h2><span class="price">${p.wallet} to spend</span></div>
           ${items || '<p class="muted">Sold out.</p>'}
           <button data-act="reroll" ${p.wallet < S.g.shop.rerollCost ? 'disabled' : ''}>Restock (${S.g.shop.rerollCost})</button>
           ${chips(p)}`}
-        <div class="go"><button class="primary" data-act="done">${!solo() ? 'Done, pass the phone'
-          : out || S.g.floor >= S.g.floors ? 'See results' : 'Next floor'}</button></div>
+        <div class="go"><button class="primary" data-act="done">${!stop && S.g.shop.next > p.floor + 1 ? `Skip to floor ${S.g.shop.next}`
+          : !solo() ? 'Done, pass the phone' : stop ? 'See results' : 'Next floor'}</button></div>
       </section>`;
     },
 
@@ -330,7 +377,7 @@
       if (solo()) {
         const p = S.g.players[0];
         return `<section class="center">
-          <h1>${p.hearts > 0 ? 'Run cleared!' : `Fell on floor ${S.g.floor}`}</h1>
+          <h1>${p.hearts > 0 ? 'Run cleared!' : `Fell on floor ${p.floor}`}</h1>
           <div class="big">${p.total}</div>
           <p class="muted">${S.g.record ? 'New best for this setup' : `Best for this setup: ${S.g.best}`}</p>
           ${chips(p)}
@@ -374,6 +421,7 @@
     buy: (el) => buy(el.dataset.id),
     reroll,
     done: advance,
+    jump: (el) => jump(+el.dataset.floor),
   };
 
   app.addEventListener('click', (e) => {
@@ -394,6 +442,16 @@
     }
     // Settings saved under the old 30 second default move to the new one.
     if (d?.names) S = { ...S, ...d, ...(d.settings === 2 ? {} : { secs: 90, settings: 2 }) };
+    // Games saved when everyone shared one floor.
+    const g = S.g;
+    if (g && g.floor) {
+      g.players.forEach((p, i) => {
+        const played = !g.over && i < g.turn;
+        Object.assign(p, { floor: Math.min(g.floors, g.floor + (played ? 1 : 0)), path: [], done: false });
+      });
+      if (g.shop) g.shop.next = g.players[g.turn].floor + 1;
+      delete g.floor;
+    }
     view = 'menu';
     render();
   }

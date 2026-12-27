@@ -8,7 +8,9 @@ Open `index.html` in a browser. There is nothing to build or install.
 
 ## Rules
 
-- A run lasts 8, 12 or 16 floors. On each floor every player takes one turn.
+- A run lasts 8, 12 or 16 floors. Players take turns, each climbing their own map.
+- From floor 3 a match must be worth 16 to count, 19 from floor 6 and 22 from floor 9. Upgrades count toward it.
+- In the shop you can skip ahead: no risk on skipped floors, but no points or shop either.
 - Miss the clock and you lose a heart. Four misses and you are out.
 - The clock loses 3 seconds every 3 floors (never below 10, before upgrades).
 - A match scores 10, plus 3 per trait that differs, plus card bonuses, times combo multipliers.

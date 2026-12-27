@@ -10,6 +10,9 @@
     squeezeSeconds: 3,
     floorsPerSqueeze: 3,
     minSeconds: 10,
+    // From these floors on, a match only counts if it is worth this much. Upgrades
+    // raise what matches are worth, so they make deep floors easier. [floor, points]
+    minimums: [[9, 22], [6, 19], [3, 16]],
     // false: the next player's board stays hidden until they tap Start.
     // true: they may study it while taking the phone.
     previewDuringHandoff: false,
@@ -104,13 +107,21 @@
 
   // Extra shapes make random matches rarer, so deals are retried until the board
   // holds enough of them, and planted by hand if luck never cooperates.
-  function dealBoard(shapes, mode, rng = Math.random) {
+  // `counts` says whether a match is good enough for the floor; at least one must be.
+  function dealBoard(shapes, mode, rng = Math.random, counts = () => true) {
+    const playable = (board) => {
+      const sets = findSets(board, mode);
+      return sets.length >= CONFIG.minSets && sets.some((s) => counts(s.map((i) => board[i])));
+    };
     const deck = makeDeck(shapes);
     for (let attempt = 0; attempt < 100; attempt++) {
       const board = shuffle(deck, rng).slice(0, CONFIG.boardSize);
-      if (findSets(board, mode).length >= CONFIG.minSets) return board;
+      if (playable(board)) return board;
     }
-    return plantBoard(shapes, mode, rng);
+    for (;;) {
+      const board = plantBoard(shapes, mode, rng);
+      if (playable(board)) return board;
+    }
   }
 
   const UPGRADES = [];
@@ -176,10 +187,12 @@
       base - CONFIG.squeezeSeconds * Math.floor((floor - 1) / CONFIG.floorsPerSqueeze)) +
     8 * (upgrades.hourglass || 0);
 
+  const minimumFor = (floor) => (CONFIG.minimums.find(([from]) => floor >= from) || [0, 0])[1];
+
   const api = {
     CONFIG, BASE_SHAPES, EXTRA_SHAPES, COLORS, FILLS, ATTRS, UPGRADES, upgradeById,
     cardKey, why, isSet, findSets, shapesFor, makeDeck, makeSet, plantBoard, dealBoard,
-    scoreSet, priceOf, canOffer, rollShop, turnSeconds,
+    scoreSet, priceOf, canOffer, rollShop, turnSeconds, minimumFor,
   };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Rules = api;
