@@ -16,6 +16,15 @@
       <circle cx="85" cy="65" r="3"/><circle cx="115" cy="65" r="3"/><ellipse cx="100" cy="90" rx="6" ry="8"/>`,
   };
 
+  // A wraparound visor: tinted so the face still reads, with a light sweeping across it.
+  const VISOR = `<g class="visor">
+    <path d="M62 55L96 52L100 56L104 52L138 55L135 73L112 77L100 69L88 77L65 73Z" fill="#4fe0e8" fill-opacity="0.4"/>
+    <path class="glint" d="M76 58l-6 12M84 58l-3 6" fill="none" stroke="#fff" stroke-width="3"/>
+    <path d="M67 57h26M107 57h26" fill="none" stroke="#bffaff" stroke-width="2"/>
+    <rect x="53" y="55" width="11" height="19" rx="4" fill="#c6d2fb"/><rect x="136" y="55" width="11" height="19" rx="4" fill="#c6d2fb"/>
+    <circle cx="58.5" cy="64.5" r="2.5" fill="#4fe0e8" stroke="none"/><circle class="led" cx="141.5" cy="64.5" r="2.5" fill="#f4768f" stroke="none"/>
+  </g>`;
+
   // Arms and legs are a wide navy stroke with a narrower colored one inside.
   const limb = (d, color = '#c6d2fb') =>
     `<path d="${d}" fill="none" stroke="${line}" stroke-width="20"/><path d="${d}" fill="none" stroke="${color}" stroke-width="9"/>`;
@@ -27,6 +36,7 @@
     <ellipse cx="115" cy="64" rx="15" ry="16" fill="#f2bd8a" stroke="none"/>
     <path d="M90 28q4-14 16-12q-6 6-2 11" fill="#fff8ee"/>
     <g fill="${line}">${FACES[mood] || FACES.idle}<ellipse cx="100" cy="79" rx="7" ry="5"/></g>
+    ${VISOR}
   </g>`;
 
   function dog(mood = 'idle', headOnly = false) {

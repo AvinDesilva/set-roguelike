@@ -360,3 +360,7 @@ section > * { flex-shrink: 0; }
   .bubble { font-size: 14px; }
 }
 @media (orientation: landscape) and (max-height: 520px) { .tools .dog-face { display: none; } }
+.dog .glint { animation: glint 3s ease-in-out infinite; }
+.dog .led { animation: led 1.2s steps(2, jump-none) infinite; }
+@keyframes glint { 0%, 55% { transform: translateX(0); opacity: 0.9; } 90% { transform: translateX(52px); opacity: 0.9; } 91%, 99% { opacity: 0; } }
+@keyframes led { 50% { opacity: 0.25; } }
