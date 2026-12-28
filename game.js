@@ -413,6 +413,8 @@
   function post(g) {
     const user = g.account && Online.user();
     if (!user || user.id !== g.account) return;
+    // The leaderboard has no board for time-bonus runs yet, so they stay off it.
+    if (g.speed) return;
     g.saved = 'Saving to your account…';
     const p = g.players[0];
     Online.submit({ floors: g.floors, mode: g.mode, secs: g.secs, score: p.total, cleared: p.hearts > 0 })
