@@ -3,7 +3,8 @@
   'use strict';
   const O = root.Online;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const form = { username: '', password: '', friend: '' };
+  const form = { username: '', password: '', friend: '', nickname: '' };
+  let google = false; // whether the backend offers Google sign-in
   let page = 'scores'; // scores | people
   let setup = null; // which leaderboard is showing
   let rows = null, people = null; // null while loading
@@ -45,16 +46,30 @@
       autocapitalize="none" autocorrect="off" spellcheck="false" ${extra} value="${esc(form[key])}">`;
   const status = () => (note ? `<p class="status" role="status">${esc(note)}</p>` : '');
 
+  // After Google, the one thing left is the name friends will see.
+  function pickName() {
+    return `<p class="muted">Pick the username your friends will see. They never see your Google name or email.</p>
+      ${field('nickname', 'Username', 'text', 'maxlength="14" autocomplete="off"')}
+      ${status()}
+      <div class="go">
+        <button class="primary" data-act="claim" ${working ? 'disabled' : ''}>Save username</button>
+        <button data-act="signout">Cancel</button>
+      </div>`;
+  }
+
   function signedOut() {
+    if (O.unnamed()) return pickName();
     return `<p class="muted">Make an account to save your solo best scores and compare them with friends. You can play without one.</p>
       ${field('username', 'Username', 'text', 'maxlength="14" autocomplete="username"')}
       ${field('password', 'Password (8 or more)', 'password', 'autocomplete="current-password"')}
-      <p class="muted small">No email is asked for, so a forgotten password can’t be reset.</p>
+      <p class="muted small">${google ? 'With a username' : ''}${google ? ', no' : 'No'} email is asked for, so a forgotten password can’t be reset.</p>
       ${status()}
       <div class="go">
         <button class="primary" data-act="signin" ${working ? 'disabled' : ''}>Sign in</button>
         <button data-act="signup" ${working ? 'disabled' : ''}>Create account</button>
-      </div>`;
+      </div>
+      ${google ? `<div class="go"><button data-act="google" ${working ? 'disabled' : ''}>Continue with Google</button></div>
+      <p class="muted small"><a href="privacy.html">What we keep</a></p>` : ''}`;
   }
 
   const pick = (key, options) =>
@@ -125,7 +140,11 @@
       // Signed out there is nothing to fetch, and the caller draws the tab itself. Drawing it
       // here as well would replace the screen before its entrance had played.
       if (O.user()) load();
+      else if (!google) O.hasGoogle().then((yes) => { if (yes) { google = true; redraw(); } });
     },
+    // On the page Google sent the browser back to. Call open() first.
+    returning: () => O.returning(),
+    finish: () => act(() => O.resume()),
     html: () => (O.user() ? signedIn() : signedOut()),
     quip: () => (O.user() ? 'Let’s see who’s top dog.' : 'Sign in and prove it.'),
     input(el) {
@@ -142,11 +161,19 @@
     },
     enter(el) {
       if (el.dataset.field === 'friend') root.Friends.actions.addfriend();
+      else if (el.dataset.field === 'nickname') root.Friends.actions.claim();
       else if (el.dataset.field) enter('signIn');
     },
     actions: {
       signin: () => enter('signIn'),
       signup: () => enter('signUp'),
+      google: () => act(async () => { location.assign(await O.google(`${location.origin}/`)); }),
+      claim: () => act(async () => {
+        await O.claim(form.nickname);
+        form.nickname = '';
+        rows = people = null;
+        page = 'scores';
+      }),
       signout: () => act(async () => { await O.signOut(); rows = people = null; }),
       page(el) { page = el.dataset.v; note = ''; redraw(); load(); },
       addfriend: () => act(async () => {

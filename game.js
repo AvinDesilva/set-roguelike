@@ -1062,7 +1062,14 @@
     // Games saved before bosses had gimmicks.
     if (g && !g.bosses) g.bosses = R.rollBosses(g.floors);
     view = 'menu';
+    // Back from Google: go straight to the tab that was left.
+    const back = Friends.ready && Friends.returning();
+    if (back) {
+      tab = 'friends';
+      Friends.open(S, () => { if (view === 'menu' && tab === 'friends') render(true); });
+    }
     render();
+    if (back) Friends.finish();
     // Sends any run that finished without a signal.
     if (Online.ready) Online.flush();
   }

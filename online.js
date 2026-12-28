@@ -7,6 +7,8 @@
   const DOMAIN = 'players.set-roguelike.amplify.app';
   const USER = 'terino-user';
   const PENDING = 'terino-pending';
+  const LEFT = 'terino-google'; // set while the browser is away signing in with Google
+  const UNNAMED = 'terino-unnamed'; // signed in with Google, username not yet picked
   const NAME = /^[a-z0-9_]{3,14}$/;
   const OFFLINE = 'Can’t reach the server. Check your connection.';
   const MESSAGES = {
@@ -51,6 +53,7 @@
           const session = await call(() => client.auth.getSession()).catch(() => undefined);
           if (session && !session.session) {
             remember(null);
+            write(UNNAMED, null);
             joined = null;
             throw new Error('You were signed out. Sign in again.');
           }
@@ -70,19 +73,75 @@
       return fn === 'join' ? undefined : send(fn, args);
     }
 
-    async function enter(how, username, password) {
-      const name = String(username).trim().toLowerCase();
+    function username(typed) {
+      const name = String(typed).trim().toLowerCase();
       if (!NAME.test(name)) throw new Error('Usernames are 3 to 14 letters, numbers or _.');
+      return name;
+    }
+
+    async function enter(how, typed, password) {
+      const name = username(typed);
       if (password.length < 8) throw new Error('Passwords need 8 characters or more.');
       const email = `${name}@${DOMAIN}`;
+      // A Google player may hold this name, which the sign-in service knows nothing about.
+      if (how === 'signUp' && (await call(() => client.rpc('terino_name_free', { name }))) === false) {
+        throw new Error(MESSAGES.USER_ALREADY_EXISTS);
+      }
       const data = await call(() => (how === 'signUp'
         ? client.auth.signUp.email({ email, password, name })
         : client.auth.signIn.email({ email, password })));
       const id = data?.user?.id;
       if (!id) throw new Error('The server said no. Try again.');
+      write(UNNAMED, null);
       remember({ id, name });
       joined = null;
       await rpc('join');
+      flush();
+    }
+
+    // Whether the backend offers Google. A failed question is asked again next time.
+    let offers = null;
+    function hasGoogle() {
+      if (!client) return Promise.resolve(false);
+      offers = offers || call(() => client.auth.getMethods())
+        .then((methods) => !!methods?.social?.some((p) => p.id === 'google'))
+        .catch(() => { offers = null; return false; });
+      return offers;
+    }
+
+    // Where to send the browser to sign in with Google. It comes back to `page`.
+    async function google(page) {
+      write(LEFT, true);
+      const data = await call(() => client.auth.signIn.social({ provider: 'google', callbackURL: page }));
+      if (!data?.url) throw new Error('The server said no. Try again.');
+      return data.url;
+    }
+
+    // Finishes a Google sign-in on the page it came back to.
+    async function resume() {
+      if (!client || !read(LEFT)) return;
+      const data = await call(() => client.auth.getSession());
+      const id = data?.session?.user?.id;
+      if (!id) {
+        write(LEFT, null);
+        throw new Error('Google sign-in didn’t finish.');
+      }
+      const name = await send('me');
+      write(LEFT, null); // not before, so a lost signal is retried on the next visit
+      if (!name) return write(UNNAMED, { id });
+      remember({ id, name });
+      joined = id;
+      flush();
+    }
+
+    async function claim(typed) {
+      const waiting = read(UNNAMED);
+      if (!waiting) throw new Error('Sign in first.');
+      const name = username(typed);
+      await send('claim', { name });
+      write(UNNAMED, null);
+      remember({ id: waiting.id, name });
+      joined = waiting.id;
       flush();
     }
 
@@ -118,7 +177,14 @@
       user: current,
       signUp: (name, password) => enter('signUp', name, password),
       signIn: (name, password) => enter('signIn', name, password),
+      hasGoogle,
+      google,
+      resume,
+      claim,
+      returning: () => !!client && !!read(LEFT),
+      unnamed: () => !!client && !current() && !!read(UNNAMED),
       async signOut() {
+        write(UNNAMED, null);
         remember(null);
         joined = null;
         await call(() => client.auth.signOut()).catch(() => {});

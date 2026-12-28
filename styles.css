@@ -481,3 +481,5 @@ section > * { flex-shrink: 0; }
   .pass:is(:has(.note ~ .note), :has(.rule):has(.note)) .note { font-size: 12px; line-height: 1.2; padding: 2px 10px; }
   .pass:is(:has(.note ~ .note), :has(.rule):has(.note)) .note b { display: inline; margin-right: 6px; font-size: 13px; }
 }
+.menu a, .page a { color: var(--peri); }
+.page { max-width: 34em; margin: 0 auto; padding: 16px; line-height: 1.45; }
