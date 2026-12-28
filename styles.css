@@ -527,3 +527,22 @@ section > * { flex-shrink: 0; }
 .menu a, .page a { color: var(--peri); }
 .page { max-width: 34em; margin: 0 auto; padding: 16px; line-height: 1.45; }
 .menu .go + .go { margin-top: 0; padding-top: 8px; }
+
+/* Separate phones: the name screen and the invite code. */
+.join .host { text-align: left; }
+.join .field { flex-shrink: 0; margin: 4px 0; min-height: 54px; text-align: center; font-size: 22px; }
+.lobby { justify-content: safe center; }
+.lobby button { flex-shrink: 0; }
+.qr { align-self: center; width: min(52vw, 26dvh, 220px); padding: 12px; background: #fff; border-radius: 20px; }
+.qr svg { display: block; width: 100%; height: auto; }
+.qr path { fill: var(--bg); }
+.lobby .ranks li { align-items: center; padding: 4px 14px; font-size: 17px; }
+.ranks small { font-size: 12px; font-weight: 500; color: var(--muted); }
+@media (max-height: 620px) and (orientation: portrait) {
+  .lobby h2 { font-size: 16px; margin: 0; }
+  .lobby .ranks { gap: 3px; }
+  .lobby .ranks li { padding: 0 12px; font-size: 14px; }
+  .lobby button { min-height: 36px; font-size: 14px; }
+  .lobby .muted { font-size: 12px; }
+  .qr { width: 24dvh; padding: 8px; }
+}
