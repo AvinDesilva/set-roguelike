@@ -51,9 +51,11 @@
   const glyph = (shape, color, fill) =>
     `<svg viewBox="0 0 100 100" class="glyph ${color}" aria-hidden="true"><path d="${PATHS[shape]}" fill="${
       fill === 'solid' ? `url(#solid-${shape}-${color})` : fill === 'striped' ? `url(#stripe-${color})` : 'none'}"/></svg>`;
+  // A card's shapes, in one line. The card's own proportions decide between a row and a column.
+  const pips = (c) => `<span class="pips">${glyph(c.shape, c.color, c.fill).repeat(c.count)}</span>`;
   const say = (c) => `${c.count} ${c.color} ${c.fill} ${c.shape}${c.count > 1 ? 's' : ''}`;
   const cardHTML = (c, i, cls = '') =>
-    `<label class="card ${cls}" data-act="pick" data-i="${i}">${glyph(c.shape, c.color, c.fill).repeat(c.count)}
+    `<label class="card ${cls}" data-act="pick" data-i="${i}">${pips(c)}
       <input type="checkbox" switch aria-label="${say(c)}" ${cls.includes('sel') ? 'checked' : ''} ${i < 0 ? 'disabled' : ''}></label>`;
   const boardHTML = () =>
     `<div class="board">${S.g.turnState.board.map((c, i) =>
@@ -227,7 +229,7 @@
   // The winning cards, shown in place of the board.
   const face = (i, cls = 'card') => {
     const c = S.g.turnState.board[i];
-    return `<div class="${cls}" role="img" aria-label="${say(c)}">${glyph(c.shape, c.color, c.fill).repeat(c.count)}</div>`;
+    return `<div class="${cls}" role="img" aria-label="${say(c)}">${pips(c)}</div>`;
   };
 
   // Every other match on the board that would have counted, best first.

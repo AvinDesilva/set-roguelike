@@ -4,7 +4,7 @@
 :root {
   --side-lit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%237d8be6' d='M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1z'/%3E%3C/svg%3E");
   --side-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%230b1030' d='M0 0h1v1h-1zM2 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1z'/%3E%3C/svg%3E");
-  --falloff: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='16' shape-rendering='crispEdges'%3E%3Cpath fill='%2336429a' d='M0 4h1v1h-1zM2 6h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM1 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM3 11h1v1h-1zM0 12h1v1h-1zM2 12h1v1h-1zM1 13h1v1h-1zM3 13h1v1h-1zM0 14h1v1h-1zM2 14h1v1h-1zM1 15h1v1h-1zM3 15h1v1h-1z'/%3E%3C/svg%3E");
+  --falloff: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%2336429a' d='M2 2h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM1 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1z'/%3E%3C/svg%3E");
 }
 :root { --edge: #03051a; --lift: 4px; --pale: #e9eaff; --rule: #6473cf; --surface: #121945; --surface-2: #1d2663; }
 
@@ -49,7 +49,7 @@ body::before { content: none; }
 /* Cards are the thickest tiles, under a light from above. A picked one stays latched down. */
 #app .card:not(.mud) {
   --lift: 8px;
-  background: var(--surface) var(--falloff) left bottom / 8px 32px repeat-x;
+  background: var(--surface) var(--falloff) left bottom / 8px 24px repeat-x;
 }
 .board { gap: 14px 9px; padding-bottom: 11px; }
 .chosen { margin-bottom: 8px; }
@@ -61,6 +61,19 @@ body::before { content: none; }
 #app .card.bad { border-color: var(--red); --ring: 0 0 0 2px var(--red); }
 #app .card.dark:not(.good) { background: #060919; }
 #app .card.mud { background: var(--side-lit) left top / 8px 8px, var(--surface-2); }
+
+/* Shapes sit in one line along the card's longer side, the same size whatever the count. */
+.card, .mini { container-type: size; }
+.pips { display: flex; align-items: center; justify-content: center; gap: 7cqw; width: 100%; height: 100%; }
+.pips .glyph, .card .pips .glyph, .mini .pips .glyph { flex: none; width: min(25cqw, 58cqh); height: auto; aspect-ratio: 1; }
+@container (aspect-ratio < 1) {
+  .pips { flex-direction: column; gap: 6cqh; padding-bottom: 3cqh; }
+  .card .pips .glyph { width: min(24.5cqh, 54cqw); }
+}
+/* One-line scores leave the board more height, while names still fit beside them. */
+@media (orientation: portrait) {
+  .play .scores:not(:has(:nth-child(4))) > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 3px 12px; }
+}
 
 /* Pushed in while held. */
 #app button:active:not(:disabled) { --lift: 1px; translate: 0 4px; }
@@ -128,7 +141,7 @@ h1, .big { text-shadow: 3px 4px 0 var(--edge); }
 @media (max-height: 620px) and (orientation: portrait) {
   #app :where(button, .card:not(.mud)) { --lift: 4px; }
   #app button.primary { --lift: 5px; margin-bottom: 4px; }
-  #app .card:not(.mud, .sel) { --lift: 6px; background-size: 8px 24px; }
+  #app .card:not(.mud, .sel) { --lift: 6px; }
   #app .node, #app .charm { --lift: 3px; }
   .board { gap: 11px 7px; padding-bottom: 8px; }
   .shop .items { gap: 8px; padding-bottom: 6px; }
