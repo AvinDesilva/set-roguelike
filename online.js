@@ -11,8 +11,8 @@
   const OFFLINE = 'Can’t reach the server. Check your connection.';
   const MESSAGES = {
     INVALID_EMAIL_OR_PASSWORD: 'Wrong username or password.',
-    USER_ALREADY_EXISTS: 'That username is taken.',
-    USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'That username is taken.',
+    USER_ALREADY_EXISTS: 'That username is taken. If it’s yours, press Sign in.',
+    USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'That username is taken. If it’s yours, press Sign in.',
   };
 
   // `client` is the Amplify backend SDK's client, or null when there is no backend.
@@ -21,10 +21,13 @@
     const write = (k, v) => {
       try { v === null ? storage.removeItem(k) : storage.setItem(k, JSON.stringify(v)); } catch (e) { /* not kept */ }
     };
-    // Who is signed in, kept here so screens can ask without waiting. The SDK keeps the session.
-    let user = client && read(USER);
+    // Who is signed in, kept so screens can ask without waiting. The SDK keeps the session.
+    // Read from storage each time, as another tab may have signed in as someone else.
+    const current = () => (client ? read(USER) : null);
+    const remember = (next) => write(USER, next);
+    let joined = null; // the player whose row is known to exist
     let sending = null;
-    const remember = (next) => { user = next; write(USER, next); };
+    const refused = new Set(); // runs the server turned down
 
     // Runs one SDK call and turns every kind of failure into an Error with a plain message.
     async function call(work) {
@@ -39,8 +42,7 @@
       throw Object.assign(new Error(message), { status, offline });
     }
 
-    async function rpc(fn, args) {
-      if (!user) throw new Error('Sign in first.');
+    async function send(fn, args) {
       try {
         return await call(() => client.rpc('terino_' + fn, args));
       } catch (e) {
@@ -49,11 +51,23 @@
           const session = await call(() => client.auth.getSession()).catch(() => undefined);
           if (session && !session.session) {
             remember(null);
+            joined = null;
             throw new Error('You were signed out. Sign in again.');
           }
         }
         throw e;
       }
+    }
+
+    // Makes the player's row first if need be, so a sign-up cut off half way heals itself.
+    async function rpc(fn, args) {
+      const user = current();
+      if (!user) throw new Error('Sign in first.');
+      if (joined !== user.id) {
+        await send('join');
+        joined = user.id;
+      }
+      return fn === 'join' ? undefined : send(fn, args);
     }
 
     async function enter(how, username, password) {
@@ -67,8 +81,8 @@
       const id = data?.user?.id;
       if (!id) throw new Error('The server said no. Try again.');
       remember({ id, name });
-      // Makes the player's row. Safe to repeat, so an interrupted sign-up heals on sign-in.
-      try { await rpc('join'); } catch (e) { remember(null); throw e; }
+      joined = null;
+      await rpc('join');
       flush();
     }
 
@@ -77,18 +91,22 @@
       sending = sending || (async () => {
         for (;;) {
           const queue = read(PENDING) || [];
-          const run = user && queue.find((r) => r.player === user.id);
-          if (!run) return !!user;
+          const user = current();
+          if (!user) return 'signedout';
+          const run = queue.find((r) => r.player === user.id);
+          if (!run) return 'sent';
           const { player, ...args } = run;
           try {
             await rpc('submit', args);
           } catch (e) {
             // Kept for later, unless the server refused the run itself.
-            if (e.status !== 400) return false;
+            if (e.status !== 400) return current() ? 'waiting' : 'signedout';
+            refused.add(JSON.stringify(run));
           }
           const sent = JSON.stringify(run);
           const left = read(PENDING) || [];
-          left.splice(left.findIndex((r) => JSON.stringify(r) === sent), 1);
+          const at = left.findIndex((r) => JSON.stringify(r) === sent);
+          if (at >= 0) left.splice(at, 1);
           write(PENDING, left);
         }
       })().finally(() => (sending = null));
@@ -97,17 +115,21 @@
 
     return {
       ready: !!client,
-      user: () => user && { ...user },
+      user: current,
       signUp: (name, password) => enter('signUp', name, password),
       signIn: (name, password) => enter('signIn', name, password),
       async signOut() {
         remember(null);
+        joined = null;
         await call(() => client.auth.signOut()).catch(() => {});
       },
       submit(run) {
-        write(PENDING, (read(PENDING) || []).concat({ player: user.id, ...run }).slice(-50));
+        const queued = { player: current().id, ...run };
+        write(PENDING, (read(PENDING) || []).concat(queued).slice(-50));
         // A send already under way may have looked at the queue before this run joined it.
-        return Promise.resolve(sending).then(flush);
+        // Answers 'sent', 'waiting', 'signedout' or 'rejected'.
+        return Promise.resolve(sending).then(flush)
+          .then((result) => (refused.has(JSON.stringify(queued)) ? 'rejected' : result));
       },
       flush,
       board: (floors, mode, secs) => rpc('board', { floors, mode, secs }),
@@ -121,9 +143,19 @@
   // The build writes config.js and copies the SDK. Without them, accounts stay hidden.
   function connect({ url, key } = {}) {
     if (!url || !key || !root.amplifygen3) return null;
-    return root.amplifygen3.createClient(url, key);
+    try { return root.amplifygen3.createClient(url, key); } catch (e) { return null; }
+  }
+
+  // A browser that blocks site storage throws on the mere mention of it. The game still
+  // has to load there, so fall back to remembering for this visit only.
+  function storageOrMemory() {
+    try {
+      if (root.localStorage) return root.localStorage;
+    } catch (e) { /* blocked */ }
+    const kept = new Map();
+    return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
   }
 
   if (typeof module !== 'undefined') module.exports = { create, DOMAIN };
-  else root.Online = create(connect(root.TERINO_BACKEND), root.localStorage);
+  else root.Online = create(connect(root.TERINO_BACKEND), storageOrMemory());
 })(this);

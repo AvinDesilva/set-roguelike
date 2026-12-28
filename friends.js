@@ -7,6 +7,7 @@
   let page = 'scores'; // scores | people
   let setup = null; // which leaderboard is showing
   let rows = null, people = null; // null while loading
+  let failed = false; // the last load got no answer
   let note = '', working = false, ask = 0;
   let redraw = () => {};
 
@@ -14,6 +15,7 @@
   async function load() {
     const mine = ++ask;
     if (!O.user()) return redraw();
+    failed = false;
     try {
       await O.flush();
       const [board, list] = await Promise.all([O.board(setup.floors, setup.mode, setup.secs), O.friends()]);
@@ -23,8 +25,7 @@
     } catch (e) {
       if (mine !== ask) return;
       note = e.message;
-      rows = rows || [];
-      people = people || [];
+      failed = true;
     }
     redraw();
   }
@@ -61,7 +62,7 @@
       options.map(([v, label]) => `<option value="${v}" ${setup[key] === v ? 'selected' : ''}>${label}</option>`).join('')}</select>`;
 
   function scores() {
-    const list = !rows ? '<p class="muted">Fetching…</p>'
+    const list = !rows ? `<p class="muted">${failed ? 'Couldn’t load.' : 'Fetching…'}</p>`
       : !rows.length ? '<p class="muted">No scores for this setup yet. Finish a solo run to set one.</p>'
       : `<ol class="board-list">${rows.map((r, i) =>
         `<li class="${r.me ? 'me' : ''}"><i>${i + 1}</i><span>${esc(r.name)}</span><em>${r.cleared ? 'cleared' : ''}</em><b>${r.score}</b></li>`).join('')}</ol>`;
@@ -80,7 +81,7 @@
       return `<li><span>${esc(p.name)}</span><em>${about}</em>${yes}${no}</li>`;
     };
     // Requests waiting on you come first.
-    const list = !people ? '<p class="muted">Fetching…</p>'
+    const list = !people ? `<p class="muted">${failed ? 'Couldn’t load.' : 'Fetching…'}</p>`
       : !people.length ? '<p class="muted">No friends yet. Add one by their username.</p>'
       : `<ul class="board-list">${people.slice().sort((a, b) => (b.state === 'asked') - (a.state === 'asked')).map(row).join('')}</ul>`;
     return `<div class="add">${field('friend', 'Friend’s username', 'text', 'maxlength="14" autocomplete="off"')}
@@ -110,7 +111,15 @@
     ready: O.ready,
     // Called when the tab is opened. `current` is the setup on the New game tab.
     open(current, draw) {
-      redraw = draw;
+      // A redraw replaces the screen, so put the caret back where someone was typing.
+      redraw = () => {
+        const was = document.activeElement;
+        const id = was?.dataset?.field && was.id;
+        const caret = id ? [was.selectionStart, was.selectionEnd] : null;
+        draw();
+        const now = id && document.getElementById(id);
+        if (now) { now.focus(); now.setSelectionRange(...caret); }
+      };
       setup = { floors: current.floors, mode: current.mode, secs: current.secs };
       note = '';
       load();
@@ -125,6 +134,7 @@
       if (!key) return;
       setup[key] = key === 'mode' ? el.value : +el.value;
       rows = null;
+      note = '';
       redraw();
       load();
     },

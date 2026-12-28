@@ -49,9 +49,9 @@ test('a run finished offline is sent once the signal is back', async () => {
   const { server, online } = fake();
   await online.signUp('rex', 'longenough');
   server.down = true;
-  assert.equal(await online.submit(run), false);
+  assert.equal(await online.submit(run), 'waiting');
   server.down = false;
-  assert.equal(await online.flush(), true);
+  assert.equal(await online.flush(), 'sent');
   await online.flush();
   assert.deepEqual(submitted(server), [run]);
 });
@@ -60,7 +60,7 @@ test('a run the server refuses is dropped, not retried forever', async () => {
   const { server, online } = fake();
   await online.signUp('rex', 'longenough');
   server.refuse.terino_submit = { status: 400, error: { message: 'bad score' } };
-  await online.submit(run);
+  assert.equal(await online.submit(run), 'rejected');
   await online.flush();
   assert.equal(submitted(server).length, 1);
 });
@@ -77,7 +77,28 @@ test('a session that ended signs the player out and keeps the run', async () => 
   await online.signUp('rex', 'longenough');
   server.signedIn = false;
   server.refuse.terino_submit = { status: 401, error: { message: 'permission denied' } };
-  assert.equal(await online.submit(run), false);
+  assert.equal(await online.submit(run), 'signedout');
   assert.equal(online.user(), null);
   assert.equal(JSON.parse(storage.getItem('terino-pending')).length, 1);
+});
+
+test('another tab signing in changes who this one acts for', async () => {
+  const { server, online, storage } = fake();
+  await online.signUp('rex', 'longenough');
+  server.down = true;
+  await online.submit(run);
+  server.down = false;
+  storage.setItem('terino-user', JSON.stringify({ id: 'u2', name: 'fido' }));
+  await online.flush();
+  assert.equal(submitted(server).length, 0);
+});
+
+test('a sign-up cut off before the player row is made heals on the next request', async () => {
+  const { server, online } = fake();
+  server.refuse.terino_join = { status: 503, error: { message: 'down' } };
+  await assert.rejects(online.signUp('rex', 'longenough'));
+  delete server.refuse.terino_join;
+  server.calls.length = 0;
+  await online.friends();
+  assert.deepEqual(server.calls.map(([name]) => name), ['terino_join', 'terino_friends']);
 });
