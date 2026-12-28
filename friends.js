@@ -122,7 +122,9 @@
       };
       setup = { floors: current.floors, mode: current.mode, secs: current.secs };
       note = '';
-      load();
+      // Signed out there is nothing to fetch, and the caller draws the tab itself. Drawing it
+      // here as well would replace the screen before its entrance had played.
+      if (O.user()) load();
     },
     html: () => (O.user() ? signedIn() : signedOut()),
     quip: () => (O.user() ? 'Let’s see who’s top dog.' : 'Sign in and prove it.'),
