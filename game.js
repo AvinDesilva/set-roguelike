@@ -661,16 +661,31 @@
   const art = (u) => ICONS[u.id];
 
   // Everything bought is a charm: an icon the owner can tap to read, and sell in the shop.
-  function charms(p, chewed, allOff = false) {
+  function charms(p, chewed, allOff = false, cls = '') {
     const off = (id) => allOff || id === chewed;
     const owned = R.heldIds(p.upgrades).map((id) => {
       const u = R.upgradeById[id];
       const l = p.upgrades[id];
-      return `<button class="charm ${off(id) ? 'chewed' : ''}" data-act="charm" data-id="${id}" aria-label="${
+      return `<button class="charm ${off(id) ? 'chewed' : ''}" data-act="charm" data-id="${id}" data-seat="${S.g.players.indexOf(p)}" aria-label="${
         esc(u.name)}${l > 1 ? `, level ${l}` : ''}${off(id) ? ', off this turn' : ''}">${art(u)}${l > 1 ? `<small>${l}</small>` : ''}</button>`;
     });
     const empty = '<span class="slot" role="img" aria-label="Empty charm slot"></span>';
-    return `<div class="charms">${owned.join('')}${empty.repeat(Math.max(0, CONFIG.charmSlots - owned.length))}</div>`;
+    return `<div class="charms ${cls}">${owned.join('')}${empty.repeat(Math.max(0, CONFIG.charmSlots - owned.length))}</div>`;
+  }
+
+  // Where everyone else stands, highest score first, to size up before a turn.
+  function rivals() {
+    if (solo()) return '';
+    const others = S.g.players.map((p, seat) => ({ p, seat }))
+      .filter(({ seat }) => seat !== S.g.turn)
+      .sort((a, b) => b.p.total - a.p.total);
+    return `<ul class="rivals" aria-label="Other players">${others.map(({ p, seat }) =>
+      `<li style="--seat:${SEATS[seat]}" class="${p.hearts > 0 ? '' : 'out'}">
+        <span class="name"><b>${esc(p.name)}</b><small>${
+          p.hearts <= 0 ? 'Out' : p.done ? 'Finished' : `${R.isBoss(p.floor) ? 'Boss floor' : 'Floor'} ${p.floor}`}</small></span>
+        ${charms(p, null, false, 'mini')}
+        <span class="total"><b>${p.total}</b><small>points</small></span>
+      </li>`).join('')}</ul>`;
   }
 
   // The shop's sell and swap dialogs.
@@ -706,21 +721,23 @@
   }
   // Added to the page directly, so picked cards and the clock carry on untouched.
   function showTip(el) {
-    const open = app.querySelector('.tip')?.dataset.id;
+    const open = app.querySelector('.tip')?.dataset.key;
     closeTip();
-    const { id } = el.dataset;
-    if (open === id) return;
+    const { id, seat } = el.dataset;
+    const key = `${seat}-${id}`;
+    if (open === key) return;
     const u = R.upgradeById[id];
-    const level = me().upgrades[id];
+    const level = S.g.players[seat].upgrades[id];
     if (view === 'shop') {
       ask = { type: 'sell', id };
       return render();
     }
-    const jammed = view !== 'over' && gimmick(me().floor) === 'jam';
-    const off = view !== 'over' && S.g.turnState.chewed === id;
+    const mine = view !== 'over' && +seat === S.g.turn;
+    const jammed = mine && gimmick(me().floor) === 'jam';
+    const off = mine && S.g.turnState.chewed === id;
     const tip = document.createElement('div');
     tip.className = 'tip';
-    tip.dataset.id = id;
+    tip.dataset.key = key;
     tip.setAttribute('role', 'status');
     tip.innerHTML = `<b>${esc(u.name)}${level > 1 ? ` <em>level ${level}</em>` : ''}</b><span>${jammed ? 'Power cut. It does nothing this turn.' : off ? 'Chewed. It does nothing this turn.' : esc(u.text)}</span>`;
     app.querySelector('section').appendChild(tip);
@@ -801,18 +818,20 @@
     pass() {
       const p = me();
       const t = S.g.turnState;
-      return `<section class="pass center" style="--seat:${SEATS[S.g.turn]}">
+      // Group games list the other players too, so everything else packs tighter.
+      return `<section class="pass center ${solo() ? '' : 'crowd'}" style="--seat:${SEATS[S.g.turn]}">
         <p class="floor">${R.isBoss(p.floor) ? 'Boss floor' : 'Floor'} ${p.floor} of ${S.g.floors}: ${needs(p.floor)}</p>
         ${challenge()}
         <p>${t.started ? 'Paused. Still your turn,' : solo() ? 'Get ready,' : 'Pass the phone to'}</p>
         <h1>${esc(p.name)}</h1>
-        <p class="hearts">${hearts(p.hearts)}</p>
-        <p><b>${p.total}</b> points · <b>${p.wallet}</b> to spend</p>
+        <div class="stats"><p class="hearts">${hearts(p.hearts)}</p>
+          <p><b>${p.total}</b> points · <b>${p.wallet}</b> to spend</p></div>
         ${notes(t)}
         ${charms(p, t.chewed, gimmick(p.floor) === 'jam')}
+        ${rivals()}
         ${CONFIG.previewDuringHandoff ? boardHTML() : ''}
-        <button class="primary" data-act="ready">Start my ${Math.ceil(t.left / 1000)} seconds</button>
-        <button data-act="menu">Menu</button>
+        <div class="starts"><button class="primary" data-act="ready">Start my ${Math.ceil(t.left / 1000)} seconds</button>
+          <button data-act="menu">Menu</button></div>
       </section>`;
     },
 
