@@ -13,7 +13,15 @@
   "backend": {
     "auth": {
       "appName": "Terino",
-      "emailAndPassword": { "enabled": true, "minPasswordLength": 8 }
+      "emailAndPassword": { "enabled": true, "minPasswordLength": 8 },
+      // The client ID is public. The secret is a BACKEND variable stored in Amplify for each
+      // environment, and a deployment fails without it.
+      "socialProviders": {
+        "google": {
+          "clientId": "879459852032-gch4t508ae7eics9idis6fo995djf0ds.apps.googleusercontent.com",
+          "clientSecret": "${env:GOOGLE_CLIENT_SECRET}"
+        }
+      }
     }
   }
 }
