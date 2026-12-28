@@ -483,3 +483,4 @@ section > * { flex-shrink: 0; }
 }
 .menu a, .page a { color: var(--peri); }
 .page { max-width: 34em; margin: 0 auto; padding: 16px; line-height: 1.45; }
+.menu .go + .go { margin-top: 0; padding-top: 8px; }
