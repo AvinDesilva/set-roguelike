@@ -451,7 +451,8 @@ section > * { flex-shrink: 0; }
   .sheet .rivals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sheet > div:has(.rivals) { max-width: 720px; }
 }
-.pass .sheet button:not(.primary) { border: 0; background: var(--surface-2); }
+.pass .sheet button[data-act="close"] { border: 0; background: var(--surface-2); }
+.pass .sheet button.charm { background: none; }
 
 /* A boss, a trick and the underdog bonus at once have to fit a short phone. */
 @media (max-height: 700px) and (orientation: portrait) {
