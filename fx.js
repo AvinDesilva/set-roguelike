@@ -72,7 +72,7 @@
     const g = back.getContext('2d');
     g.fillStyle = '#0b1030';
     g.fillRect(0, 0, w, h);
-    g.fillStyle = '#222c6e';
+    g.fillStyle = '#1b2459';
     const tall = Math.ceil(innerHeight / ART);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {

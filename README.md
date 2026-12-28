@@ -42,6 +42,8 @@ Biscuit, a little robot pup, sets each floor's challenge and runs the shop. The 
 
 - `rules.js`: cards, matching, dealing, scoring, shop. Tuning numbers are in `CONFIG` and `UPGRADES`.
 - `game.js`: screens and turn flow.
+- `styles.css`: layout. `dither.css`: the look on top of it (navy and pale, ordered dithering, raised tiles). Dither stays off faces that carry text.
+- `fx.js`: the dithered backdrop, the lit solid shapes and the press ripple. `ACTS` and `TIERS` set how big a ripple each press gets.
 - `online.js`, `friends.js`: accounts and the Friends tab.
 - `CONFIG.previewDuringHandoff`: set to `true` to let the next player study their board while taking the phone.
 
