@@ -194,7 +194,8 @@
     go('pass');
   }
 
-  function finish(score) {
+  // `spare` is the match of a Double fetch that didn't score.
+  function finish(score, spare) {
     clearInterval(ticker);
     busy = true;
     const p = me();
@@ -216,29 +217,93 @@
     // The score is saved before the show starts, so the animation is only for watching.
     save();
     const done = () => { busy = false; sel = []; hints = []; go('shop'); };
-    if (score) return showScore(score, done);
+    if (score) return showScore(score, spare, done);
     toast('Time’s up', 1100, true);
     setTimeout(done, 1100);
+  }
+
+  // The winning cards, shown in place of the board.
+  const face = (i, cls = 'card') => {
+    const c = S.g.turnState.board[i];
+    return `<div class="${cls}" role="img" aria-label="${say(c)}">${glyph(c.shape, c.color, c.fill).repeat(c.count)}</div>`;
+  };
+
+  // Every other match on the board that would have counted, best first.
+  function otherMatches(used) {
+    const t = S.g.turnState;
+    const key = (s) => s.slice().sort((a, b) => a - b).join();
+    const skip = used.map(key);
+    return R.findSets(t.board, S.g.mode)
+      .filter((s) => !skip.includes(key(s)))
+      .map((s) => ({ cards: s, total: worth(s.map((i) => t.board[i])) }))
+      .filter((m) => m.total >= R.minimumFor(me().floor))
+      .sort((a, b) => b.total - a.total);
+  }
+
+  // Shows only as many of the other matches as fit, and says how many are left.
+  function trim(others) {
+    const list = others.querySelector('ul');
+    const over = () => others.scrollHeight > others.clientHeight + 1 && list.children.length;
+    let cut = 0;
+    for (; over(); cut++) list.lastChild.remove();
+    if (!cut) return;
+    const title = others.querySelector('h2');
+    const say = () => { title.textContent = `Other matches, and ${cut} more`; };
+    // The longer heading can wrap, so check the fit again with it in place.
+    for (say(); over(); cut++, say()) list.lastChild.remove();
+  }
+
+  // Swaps the board for the picked cards, the sum and the matches that were missed.
+  function winScreen(spare) {
+    const play = app.querySelector('.play');
+    const from = sel.map((i) => app.querySelector(`.board [data-i="${i}"]`).getBoundingClientRect());
+    const missed = otherMatches(spare ? [sel, spare] : [sel]);
+    const win = document.createElement('div');
+    win.className = 'win';
+    win.innerHTML = `<div class="chosen">${sel.map((i) => face(i, 'card good')).join('')}</div>${
+      spare ? `<div class="chosen spare">${spare.map((i) => face(i)).join('')}<span>+${
+        worth(spare.map((i) => S.g.turnState.board[i]))}</span></div>` : ''}
+      <div class="tally"></div>
+      <div class="others ${missed.length <= 4 ? 'few' : ''}"><h2>${missed.length ? 'Other matches' : 'No other matches counted'}</h2><ul>${missed.map((m) =>
+        `<li>${m.cards.map((i) => face(i, 'mini')).join('')}<b>+${m.total}</b></li>`).join('')}</ul></div>
+      <button class="primary next">Continue</button>`;
+    play.querySelectorAll(':scope > .board, :scope > .scores, :scope > .tools').forEach((el) => el.remove());
+    play.classList.add('winning');
+    const charmRow = play.querySelector(':scope > .charms');
+    play.appendChild(win);
+    if (charmRow) win.querySelector('.tally').after(charmRow);
+
+    // The picked cards fly from their places on the board.
+    const cards = [...win.querySelector('.chosen').querySelectorAll('.card')];
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      cards.forEach((el, k) => {
+        const to = el.getBoundingClientRect();
+        el.animate([
+          { transform: `translate(${from[k].left - to.left}px, ${from[k].top - to.top}px) scale(${from[k].width / to.width}, ${from[k].height / to.height})`, transformOrigin: '0 0' },
+          { transform: 'none', transformOrigin: '0 0' },
+        ], { duration: 380, easing: 'cubic-bezier(0.3, 1.2, 0.5, 1)' });
+      });
+    }
+    return { cards, panel: win.querySelector('.tally'), others: win.querySelector('.others') };
   }
 
   // Plays a match like a slot machine: cards twitch as they add chips, traits and
   // combos pump the mult, then the two multiply into the player's total.
   // The clock is already stopped. Tapping hurries it along.
-  function showScore(score, done) {
+  function showScore(score, spare, done) {
     const g = S.g;
-    const cards = sel.map((i) => app.querySelector(`.board [data-i="${i}"]`));
-    const below = [app.querySelector('.scores'), app.querySelector('.tools')];
-    const height = below[1].getBoundingClientRect().bottom - below[0].getBoundingClientRect().top;
-    const panel = document.createElement('div');
-    panel.className = 'tally';
-    panel.style.height = height + 'px';
-    panel.innerHTML = `<p class="tally-label">Match!</p>
-      <div class="tally-sum"><b class="chipsbox">0</b><i>×</i><b class="multbox">0</b></div>
+    const { cards, panel, others } = winScreen(spare);
+    const term = (cls, unit, value) => `<span class="term ${cls}"><b>${value}</b><small>${unit}</small></span>`;
+    // One equation that fills in from left to right: chips × mult (+ time) = points.
+    panel.innerHTML = `<p class="tally-label">${gimmick(me().floor) === 'fetch' ? 'Your better match scores' : 'Match!'}</p>
+      <div class="tally-sum">${term('chipsbox', 'chips', 0)}<i>×</i>${term('multbox', 'mult', 0)}${
+        score.speed ? `<i>+</i>${term('timebox', 'time', '?')}` : ''}<i>=</i>${term('totalbox', 'points', '?')}</div>
       <p class="tally-total"><span>${esc(me().name)}: <b>${me().total - score.total}</b></span></p>`;
-    below.forEach((el) => el.remove());
-    app.querySelector('.play').appendChild(panel);
-    const [label, chipsBox, multBox, totalLine] = ['.tally-label', '.chipsbox', '.multbox', '.tally-total']
-      .map((s) => panel.querySelector(s));
+    // Only now is the sum at full height, leaving the real space for the list.
+    trim(others);
+    const [label, chipsBox, multBox, timeBox, totalBox, totalLine] =
+      ['.tally-label', '.chipsbox b', '.multbox b', '.timebox b', '.totalbox b', '.tally-total']
+        .map((s) => panel.querySelector(s));
 
     let fast = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let wake = null;
@@ -285,29 +350,39 @@
           bump(cards[step.card]);
           pop(cards[step.card], `+${step.chips}`);
           chipsBox.textContent = show(chips);
-          bump(chipsBox);
+          bump(chipsBox.parentNode);
         } else {
           mult = step.times ? mult * step.times : mult + step.mult;
           cards.forEach(bump);
           multBox.textContent = show(mult);
-          bump(multBox);
+          bump(multBox.parentNode);
           label.textContent += step.times ? ` ×${step.times} mult` : ` +${step.mult} mult`;
         }
         await wait(beat);
         beat = Math.max(220, beat - 40);
       }
-      label.textContent = `${show(chips)} × ${show(mult)}${score.speed ? ` + ${score.speed} speed` : ''}`;
-      panel.classList.add('slam');
+      if (score.speed) {
+        label.textContent = `Time bonus +${score.speed}`;
+        timeBox.textContent = score.speed;
+        bump(timeBox.parentNode);
+        await wait(600);
+      }
+      label.textContent = 'Multiply!';
       await wait(450);
-      label.innerHTML = '<span class="won">+0</span>';
-      const won = label.firstChild;
-      won.textContent = '+' + score.total;
-      bump(label);
-      await wait(500);
-      await roll(totalLine.querySelector('b'), me().total - score.total, me().total, 700);
+      await roll(totalBox, 0, score.total, 700);
+      panel.classList.add('slam');
+      bump(totalBox.parentNode);
+      await wait(350);
+      await roll(totalLine.querySelector('b'), me().total - score.total, me().total, 500);
       bump(totalLine);
-      await wait(900);
       app.removeEventListener('pointerdown', hurry);
+      // Nothing moves on until Continue, so there is time to read it all.
+      others.classList.add('shown');
+      label.textContent = '';
+      const button = app.querySelector('.win .next');
+      button.classList.add('shown');
+      button.focus({ preventScroll: true });
+      await new Promise((resolve) => button.addEventListener('click', resolve, { once: true }));
       if (S.g === g) done();
     })();
   }
@@ -328,6 +403,7 @@
     const value = reason ? 0 : worth(cards);
     const need = R.minimumFor(me().floor);
     if (!reason && value >= need) {
+      let spare = null;
       if (gimmick(me().floor) === 'fetch') {
         const t = S.g.turnState;
         const same = t.found && sel.every((n) => t.found.includes(n));
@@ -342,10 +418,11 @@
         }
         // The better of the two scores.
         const first = t.found.map((n) => t.board[n]);
-        if (worth(first) > value) sel = t.found.slice();
+        if (worth(first) > value) [sel, spare] = [t.found.slice(), sel];
+        else spare = t.found;
       }
       mark('good');
-      return finish(scoreOf(sel.map((n) => S.g.turnState.board[n])));
+      return finish(scoreOf(sel.map((n) => S.g.turnState.board[n])), spare);
     }
     mark('bad');
     sel = [];
@@ -610,7 +687,7 @@
   function keeper(score) {
     const p = me();
     const result = score
-      ? `<b class="result">Match! +${score.total}${score.chips ? ` <small>(${score.chips} × ${+score.mult.toFixed(1)}${score.speed ? ` + ${score.speed} speed` : ''})</small>` : ''}</b>`
+      ? `<b class="result">Match! +${score.total}${score.chips ? ` <small><em class="c">${score.chips} chips</em> × <em class="m">${+score.mult.toFixed(1)} mult</em>${score.speed ? ` + ${score.speed} time` : ''}</small>` : ''}</b>`
       : `<b class="result fail">${p.hearts <= 0 ? 'Out of hearts' : 'Time’s up. You lose a heart.'}</b>`;
     const [mood, says] = S.g.last.bought ? [S.g.last.mood || 'happy', S.g.last.says || 'Sold! It suits you.']
       : p.hearts <= 0 ? ['smug', 'Come back for a rematch.']
@@ -805,7 +882,7 @@
     return `<ul>
         <li>Biscuit, the robot dog, sets each floor’s challenge and runs your shop.</li>
         <li>Find one match on your own board before time runs out, or lose one of ${CONFIG.hearts} hearts.</li>
-        <li>A match scores chips × mult. Cards add chips, and each differing trait adds mult.</li>
+        <li>A match scores chips × mult. Each card adds ${CONFIG.cardChips} chips and each differing trait adds 1 mult, so 15 × 2 = 30. Charms add more.</li>
         <li>With the time bonus on, a match earns up to ${CONFIG.speedBonus} extra points for the time left.</li>
         <li>Spend points on up to ${CONFIG.charmSlots} charms. Tap one in the shop to sell it for half. Spending never lowers your score.</li>
         <li>Trailing in a group? Biscuit sells tricks to use on the leader, and far-behind last place gets +${CONFIG.underdogMult} mult.</li>
