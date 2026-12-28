@@ -96,11 +96,11 @@
   // out from its own edge. They run under the other pads, which bob as the front goes by.
   // Bigger moments reach further, last longer, send more rings and rock the pads harder.
   const TIERS = {
-    1: { reach: 60, ms: 480, band: 12, rings: 2, bob: 1.5 }, // menus and small buttons
-    2: { reach: 130, ms: 640, band: 18, rings: 2, bob: 3 }, // picking a card
-    3: { reach: 280, ms: 900, band: 26, rings: 3, bob: 4 }, // committing: deal, start, buy, sell
-    4: { reach: 1, ms: 1200, band: 40, rings: 4, bob: 6 }, // a match (reach is a share of the screen)
-    5: { reach: 1.1, ms: 1700, band: 52, rings: 5, bob: 8 }, // a boss beaten or a run cleared
+    1: { reach: 60, ms: 320, band: 12, rings: 2, bob: 1.5 }, // menus and small buttons
+    2: { reach: 130, ms: 430, band: 18, rings: 2, bob: 3 }, // picking a card
+    3: { reach: 280, ms: 600, band: 26, rings: 3, bob: 4 }, // committing: deal, start, buy, sell
+    4: { reach: 1, ms: 800, band: 40, rings: 4, bob: 6 }, // a match (reach is a share of the screen)
+    5: { reach: 1.1, ms: 1150, band: 52, rings: 5, bob: 8 }, // a boss beaten or a run cleared
   };
   const GAP = 0.13; // how far each ring starts behind the one before, as a share of the time
   const ACTS = {
@@ -180,7 +180,7 @@
       const rings = [];
       for (let k = 0; k < r.rings; k++) {
         const t = age * (1 + GAP * (r.rings - 1)) - GAP * k;
-        if (t > 0 && t < 1) rings.push([r.reach * (1 - (1 - t) ** 2), (1 - t * t) * (1 - 0.15 * k) * 16]);
+        if (t > 0 && t < 1) rings.push([r.reach * (1 - (1 - t) ** 2), (1 - t) ** 1.2 * (1 - 0.15 * k) * 16]);
       }
       if (rings.length && rings[0][0] > r.front) rock(r, rings[0][0]);
       ctx.fillStyle = r.color;
