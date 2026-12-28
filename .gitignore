@@ -1,1 +1,5 @@
 dist/
+
+.secrets/
+/amplify.local.json
+node_modules/
