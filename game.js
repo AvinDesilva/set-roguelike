@@ -240,6 +240,19 @@
       .sort((a, b) => b.total - a.total);
   }
 
+  // Shows only as many of the other matches as fit, and says how many are left.
+  function trim(others) {
+    const list = others.querySelector('ul');
+    const over = () => others.scrollHeight > others.clientHeight + 1 && list.children.length;
+    let cut = 0;
+    for (; over(); cut++) list.lastChild.remove();
+    if (!cut) return;
+    const title = others.querySelector('h2');
+    const say = () => { title.textContent = `Other matches, and ${cut} more`; };
+    // The longer heading can wrap, so check the fit again with it in place.
+    for (say(); over(); cut++, say()) list.lastChild.remove();
+  }
+
   // Swaps the board for the picked cards, the sum and the matches that were missed.
   function winScreen(spare) {
     const play = app.querySelector('.play');
@@ -252,25 +265,13 @@
         worth(spare.map((i) => S.g.turnState.board[i]))}</span></div>` : ''}
       <div class="tally"></div>
       <div class="others ${missed.length <= 4 ? 'few' : ''}"><h2>${missed.length ? 'Other matches' : 'No other matches counted'}</h2><ul>${missed.map((m) =>
-        `<li>${m.cards.map((i) => face(i, 'mini')).join('')}<b>+${m.total}</b></li>`).join('')}</ul></div>`;
+        `<li>${m.cards.map((i) => face(i, 'mini')).join('')}<b>+${m.total}</b></li>`).join('')}</ul></div>
+      <button class="primary next">Continue</button>`;
     play.querySelectorAll(':scope > .board, :scope > .scores, :scope > .tools').forEach((el) => el.remove());
     play.classList.add('winning');
     const charmRow = play.querySelector(':scope > .charms');
     play.appendChild(win);
     if (charmRow) win.querySelector('.tally').after(charmRow);
-
-    // Show only as many as fit, and say how many are left.
-    const others = win.querySelector('.others');
-    const list = others.querySelector('ul');
-    let cut = 0;
-    while (others.scrollHeight > others.clientHeight + 1 && list.children.length) {
-      list.lastChild.remove();
-      cut++;
-    }
-    if (cut) {
-      others.querySelector('h2').textContent = `Other matches, and ${cut} more`;
-      while (others.scrollHeight > others.clientHeight + 1 && list.children.length) list.lastChild.remove();
-    }
 
     // The picked cards fly from their places on the board.
     const cards = [...win.querySelector('.chosen').querySelectorAll('.card')];
@@ -283,7 +284,7 @@
         ], { duration: 380, easing: 'cubic-bezier(0.3, 1.2, 0.5, 1)' });
       });
     }
-    return { cards, panel: win.querySelector('.tally'), others };
+    return { cards, panel: win.querySelector('.tally'), others: win.querySelector('.others') };
   }
 
   // Plays a match like a slot machine: cards twitch as they add chips, traits and
@@ -298,6 +299,8 @@
       <div class="tally-sum">${term('chipsbox', 'chips', 0)}<i>×</i>${term('multbox', 'mult', 0)}${
         score.speed ? `<i>+</i>${term('timebox', 'time', '?')}` : ''}<i>=</i>${term('totalbox', 'points', '?')}</div>
       <p class="tally-total"><span>${esc(me().name)}: <b>${me().total - score.total}</b></span></p>`;
+    // Only now is the sum at full height, leaving the real space for the list.
+    trim(others);
     const [label, chipsBox, multBox, timeBox, totalBox, totalLine] =
       ['.tally-label', '.chipsbox b', '.multbox b', '.timebox b', '.totalbox b', '.tally-total']
         .map((s) => panel.querySelector(s));
@@ -373,18 +376,13 @@
       await roll(totalLine.querySelector('b'), me().total - score.total, me().total, 500);
       bump(totalLine);
       app.removeEventListener('pointerdown', hurry);
-      // Nothing moves on until a tap, so there is time to read it all.
+      // Nothing moves on until Continue, so there is time to read it all.
       others.classList.add('shown');
-      label.textContent = 'Tap to continue';
-      await new Promise((resolve) => {
-        const next = () => {
-          app.removeEventListener('click', next);
-          // Later than this click, so it can't also press a button in the shop.
-          setTimeout(resolve, 0);
-        };
-        // A hurrying tap's own click arrives first, so listen a moment from now.
-        setTimeout(() => app.addEventListener('click', next), 250);
-      });
+      label.textContent = '';
+      const button = app.querySelector('.win .next');
+      button.classList.add('shown');
+      button.focus({ preventScroll: true });
+      await new Promise((resolve) => button.addEventListener('click', resolve, { once: true }));
       if (S.g === g) done();
     })();
   }

@@ -308,6 +308,9 @@ section > * { flex-shrink: 0; }
 .chosen.spare { position: relative; height: clamp(44px, 8dvh, 76px); margin-top: 0; opacity: 0.55; padding-right: 44px; }
 .chosen.spare span { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-weight: 600; }
 .win .card { cursor: default; }
+.win .next { flex: none; min-height: 46px; visibility: hidden; }
+.win .next.shown { visibility: visible; }
+.tally-label { min-height: 1.2em; }
 .tally { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--surface); border: 3px solid var(--line); border-radius: 20px; padding: 8px 10px; }
 .others { flex: 1 1 0; min-height: 0; overflow: hidden; visibility: hidden; text-align: center; }
 .others.shown { visibility: visible; animation: deal 0.38s cubic-bezier(0.2, 1.5, 0.4, 1); }
@@ -348,10 +351,16 @@ section > * { flex-shrink: 0; }
 @media (orientation: landscape) and (max-height: 520px) {
   .play.winning { display: flex; }
   .win { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: min-content; align-content: start; }
+  .win { grid-template-rows: auto auto auto auto 1fr; }
   .win > * { grid-column: 1; }
-  .win .others { grid-column: 2; grid-row: 1 / span 4; height: 100%; }
-  .chosen { height: 64px; }
-  .chosen.spare { height: 44px; }
+  /* Sized by the column beside it, never by how long its list is. */
+  .win .others { grid-column: 2; grid-row: 1 / -1; contain: size; }
+  .win { row-gap: 4px; }
+  .chosen { height: 52px; margin-top: 4px; }
+  .chosen.spare { height: 34px; margin-top: 0; }
+  .tally { gap: 2px; padding: 3px 8px; }
+  .win .charms { min-height: 0; }
+  .win .next { min-height: 40px; }
   .tally-sum .term b { font-size: 24px; }
 }
 
