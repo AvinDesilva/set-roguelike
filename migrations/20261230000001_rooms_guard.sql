@@ -1,7 +1,7 @@
 -- Stops one network from using up the limit on group games. Starting a game still needs
 -- no sign-in.
 
-drop function if exists public.terino_probe(); -- only ever existed on a preview
+drop function if exists public.terino_probe(); -- used once, to choose the header below
 
 -- Who opened the game: a hash of their network's address, never the address itself.
 alter table public.terino_rooms add column origin text;
