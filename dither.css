@@ -15,6 +15,15 @@
 body { font-family: Jersey, ui-rounded, system-ui, sans-serif; font-synthesis: none; letter-spacing: 0.01em; }
 h1, .big, .turnbar, .tally-sum .term b, .ranks b, .pop { font-family: "Jersey Big", Jersey, ui-rounded, system-ui, sans-serif; }
 
+/* Everything moves the way the shine does: off the mark at once, slowing as it lands, in chunky
+   steps rather than a glide. --pace is for one long move, --snap for each leg of a short one. */
+:root { --pace: steps(9); --snap: steps(4); }
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --pace: linear(0 0%, 0 2.8%, 0.111 2.8%, 0.111 8.7%, 0.222 8.7%, 0.222 15.0%, 0.333 15.0%, 0.333 21.8%, 0.444 21.8%, 0.444 29.3%, 0.556 29.3%, 0.556 37.6%, 0.667 37.6%, 0.667 47.3%, 0.778 47.3%, 0.778 59.2%, 0.889 59.2%, 0.889 76.4%, 1 76.4%, 1 100%);
+    --snap: linear(0 0%, 0 6.5%, 0.25 6.5%, 0.25 20.9%, 0.5 20.9%, 0.5 38.8%, 0.75 38.8%, 0.75 64.6%, 1 64.6%, 1 100%);
+  }
+}
 :root { --edge: #03051a; --lift: 4px; --pale: #e9eaff; --rule: #6473cf; --surface: #121945; --surface-2: #1d2663; }
 
 body::before { content: none; }
@@ -36,7 +45,7 @@ section::-webkit-scrollbar { display: none; }
   position: relative;
   isolation: isolate;
   border: 2px solid var(--rule);
-  transition: translate 70ms;
+  transition: translate 60ms steps(2);
 }
 #app :where(button, .card:not(.mud))::before, #app :where(button, .card:not(.mud))::after {
   content: "";
@@ -105,12 +114,12 @@ dither-shine::after {
    as soon as it is let go, so it never takes a press meant for a neighbour. */
 dither-shine.held::before { content: ""; position: absolute; inset: -18px; }
 /* A wrong pick turns away once and settles. */
-#app .card.bad { animation: recoil 0.65s ease-out; }
+#app .card.bad { animation: recoil 0.5s var(--snap); }
 @keyframes recoil {
   25% { transform: perspective(420px) rotateX(-6deg) rotateY(28deg); }
   60% { transform: perspective(420px) rotateX(3deg) rotateY(-14deg); }
 }
-#app .card.bump { animation: swell 0.34s ease; }
+#app .card.bump { animation: swell 0.34s var(--snap); }
 @keyframes swell { 40% { scale: 1.1; } }
 
 /* Pushed in while held. */

@@ -198,7 +198,7 @@
       const run = el.animate([
         { transform: `translate(${rects[was].left - box.left}px, ${rects[was].top - box.top}px)` },
         { transform: 'none' },
-      ], { duration: 420, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)' });
+      ], { duration: 430, easing: window.FX?.PACE || 'ease-out' });
       run.onfinish = () => { el.style.zIndex = ''; };
     });
   }
@@ -303,7 +303,7 @@
         el.animate([
           { transform: `translate(${from[k].left - to.left}px, ${from[k].top - to.top}px) scale(${from[k].width / to.width}, ${from[k].height / to.height})`, transformOrigin: '0 0' },
           { transform: 'none', transformOrigin: '0 0' },
-        ], { duration: 380, easing: 'cubic-bezier(0.3, 1.2, 0.5, 1)' });
+        ], { duration: 380, easing: window.FX?.PACE || 'ease-out' });
       });
     }
     return { cards, panel: win.querySelector('.tally'), others: win.querySelector('.others') };

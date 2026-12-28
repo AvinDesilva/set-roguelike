@@ -3,6 +3,9 @@
   'use strict';
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const PIXEL = 6; // screen pixels per art pixel
+  // The stepped timings everything moves with, from dither.css.
+  const [PACE, SNAP] = ['--pace', '--snap'].map((name) =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'steps(6)');
 
   // A canvas is rounded up to whole art pixels, so it sits in a layer that clips it to the
   // screen. Otherwise a phone can widen the page to fit it.
@@ -189,8 +192,8 @@
     // Wide pads tip less, or their ends would swing too far.
     const deg = TIP * Math.min(1, 130 / s.width);
     const turn = (k) => `perspective(${Math.max(420, s.width * 2)}px) rotateX(${-s.y * deg * k}deg) rotateY(${(s.x < 0 ? -1 : 1) * deg * k}deg)`;
-    s.tilt = el.animate([{ transform: turn(0) }, { transform: turn(1), offset: 0.25 }, { transform: turn(-0.7), offset: 0.65 }, { transform: turn(0) }],
-      { duration: s.ms, easing: 'ease-out' });
+    s.tilt = el.animate([{ transform: turn(0), easing: SNAP }, { transform: turn(1), offset: 0.2, easing: SNAP }, { transform: turn(-0.7), offset: 0.55, easing: SNAP }, { transform: turn(0) }],
+      { duration: s.ms });
     s.tilt.currentTime = Math.max(0, performance.now() - s.born);
   }
   function dull(el) {
@@ -237,8 +240,8 @@
         Math.max(p.left - b.right, b.left - p.left - p.width, 0), Math.max(p.top - b.bottom, b.top - p.top - p.height, 0))));
       if (gap <= Math.max(r.front, 1) || gap > front) return;
       const dip = r.bob * (1 - 0.7 * (gap / r.reach));
-      el.animate([{ translate: '0 0' }, { translate: `0 ${-dip}px` }, { translate: `0 ${dip * 0.6}px` }, { translate: '0 0' }],
-        { duration: 420, easing: 'ease-in-out', composite: 'add' });
+      el.animate([{ translate: '0 0', easing: SNAP }, { translate: `0 ${-dip}px`, easing: SNAP }, { translate: `0 ${dip * 0.6}px`, easing: SNAP }, { translate: '0 0' }],
+        { duration: 340, composite: 'add' });
     });
     r.front = front;
   }
@@ -301,5 +304,5 @@
     if (e.detail === 0 && !(e.target.tagName !== 'INPUT' && e.target.closest?.('.card'))) press(e);
   }, true);
 
-  root.FX = { burst, shine };
+  root.FX = { burst, shine, PACE };
 })(this);
