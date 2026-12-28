@@ -59,10 +59,12 @@
   };
   const glyph = (shape, color, fill) =>
     `<svg viewBox="0 0 100 100" class="glyph ${color}" aria-hidden="true"><path d="${PATHS[shape]}" fill="${
-      fill === 'solid' ? 'currentColor' : fill === 'striped' ? `url(#stripe-${color})` : 'none'}"/></svg>`;
+      fill === 'solid' ? `url(#solid-${shape}-${color})` : fill === 'striped' ? `url(#stripe-${color})` : 'none'}"/></svg>`;
+  // A card's shapes, in one line. The card's own proportions decide between a row and a column.
+  const pips = (c) => `<span class="pips">${glyph(c.shape, c.color, c.fill).repeat(c.count)}</span>`;
   const say = (c) => `${c.count} ${c.color} ${c.fill} ${c.shape}${c.count > 1 ? 's' : ''}`;
   const cardHTML = (c, i, cls = '') =>
-    `<label class="card ${cls}" data-act="pick" data-i="${i}">${glyph(c.shape, c.color, c.fill).repeat(c.count)}
+    `<label class="card ${cls}" data-act="pick" data-i="${i}">${pips(c)}
       <input type="checkbox" switch aria-label="${say(c)}" ${cls.includes('sel') ? 'checked' : ''} ${i < 0 ? 'disabled' : ''}></label>`;
   const boardHTML = () =>
     `<div class="board">${S.g.turnState.board.map((c, i) =>
@@ -75,6 +77,9 @@
   const muddy = (i) => S.g.turnState.mud?.includes(i);
   const PAW = `<svg viewBox="0 0 40 40" class="paw" aria-hidden="true"><ellipse cx="20" cy="27" rx="10" ry="8"/>
     <circle cx="7" cy="17" r="4.5"/><circle cx="15" cy="9" r="4.5"/><circle cx="25" cy="9" r="4.5"/><circle cx="33" cy="17" r="4.5"/></svg>`;
+
+  // The picked cards on the board, for the ripple to spread from.
+  const pads = () => sel.map((i) => app.querySelector(`.board [data-i="${i}"]`));
 
   function mark(picked = 'sel') {
     app.querySelectorAll('.board .card').forEach((el) => {
@@ -228,6 +233,8 @@
       trick: R.rollTrick(rivalry(), S.g.turn, Math.random, (o) => gimmick(o.floor) === 'jam'),
     };
     ask = null;
+    // A match sends a wave across the screen; beating a boss or finishing the climb, a bigger one.
+    if (score) window.FX?.burst(R.isBoss(p.floor) || p.done ? 5 : 4, R.isBoss(p.floor) || p.done ? '#f2c14e' : '#7be0a4', pads());
     // The score is saved before the show starts, so the animation is only for watching.
     save();
     if (apart()) sync();
@@ -240,7 +247,7 @@
   // The winning cards, shown in place of the board.
   const face = (i, cls = 'card') => {
     const c = S.g.turnState.board[i];
-    return `<div class="${cls}" role="img" aria-label="${say(c)}">${glyph(c.shape, c.color, c.fill).repeat(c.count)}</div>`;
+    return `<div class="${cls}" role="img" aria-label="${say(c)}">${pips(c)}</div>`;
   };
 
   // Every other match on the board that would have counted, best first.
@@ -386,6 +393,7 @@
       await wait(450);
       await roll(totalBox, 0, score.total, 700);
       panel.classList.add('slam');
+      window.FX?.burst(3, '#f2c14e', [panel]);
       bump(totalBox.parentNode);
       await wait(350);
       await roll(totalLine.querySelector('b'), me().total - score.total, me().total, 500);
@@ -424,6 +432,7 @@
         const same = t.found && sel.every((n) => t.found.includes(n));
         if (!t.found || same) {
           mark('good');
+          if (!same) window.FX?.burst(3, '#7be0a4', pads());
           if (!same) t.found = sel.slice();
           sel = []; hints = [];
           save();
@@ -440,6 +449,7 @@
       return finish(scoreOf(sel.map((n) => S.g.turnState.board[n])), spare);
     }
     mark('bad');
+    window.FX?.burst(3, '#f4768f', pads());
     sel = [];
     toast(reason || `A match, but worth ${value}. This floor needs ${need}.`, 1800, true);
     redraw = setTimeout(() => { if (view === 'turn' && !busy && !sel.length) mark(); }, 700);

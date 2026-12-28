@@ -1,0 +1,173 @@
+/* One-bit style, layered over styles.css: navy and pale, with ordered (Bayer) dithering for every
+   shade. Colour is left to what the rules need: shapes, seats, chips and mult. Dither never runs
+   behind text; it shades the sides of tiles, the lower face of cards and the backdrop. */
+:root {
+  --side-lit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%237d8be6' d='M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1z'/%3E%3C/svg%3E");
+  --side-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%230b1030' d='M0 0h1v1h-1zM2 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1z'/%3E%3C/svg%3E");
+  --falloff: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%2336429a' d='M2 2h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM1 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1z'/%3E%3C/svg%3E");
+}
+/* Jersey: chunky pixel letters with digits that can't be mistaken for each other. The coarser cut
+   is for big type and the finer one for reading. It is drawn small, so size-adjust brings it up
+   to the sizes the layout was made for. It has one weight, which stands in for all of them. */
+@font-face { font-family: Jersey; src: url(jersey-20.woff2) format("woff2"); font-weight: 100 900; font-display: swap; size-adjust: 124%; }
+@font-face { font-family: "Jersey Big"; src: url(jersey-10.woff2) format("woff2"); font-weight: 100 900; font-display: swap; size-adjust: 124%; }
+body { font-family: Jersey, ui-rounded, system-ui, sans-serif; font-synthesis: none; letter-spacing: 0.01em; }
+h1, .big, .turnbar, .tally-sum .term b, .ranks b, .pop { font-family: "Jersey Big", Jersey, ui-rounded, system-ui, sans-serif; }
+
+:root { --edge: #03051a; --lift: 4px; --pale: #e9eaff; --rule: #6473cf; --surface: #121945; --surface-2: #1d2663; }
+
+body::before { content: none; }
+#backdrop, #fx { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#backdrop canvas, #fx canvas { display: block; image-rendering: pixelated; }
+/* A scrollbar coming and going would change the width of everything. The page still scrolls. */
+section { scrollbar-width: none; }
+section::-webkit-scrollbar { display: none; }
+#backdrop { z-index: -1; }
+/* The press ripple: one art pixel is six screen pixels. It runs over the backdrop, under everything else. */
+#fx { z-index: -1; }
+
+/* Things that can be pressed are blocks. ::before is the dithered side wall, showing below the
+   face by --lift; ::after repeats the face on top of it, whatever colours the element has. */
+#app :where(button, .card:not(.mud)) {
+  --lift: 5px;
+  --ring: 0 0 transparent;
+  --wall: #1a2258 var(--side-lit);
+  position: relative;
+  isolation: isolate;
+  border: 2px solid var(--rule);
+  transition: translate 70ms;
+}
+#app :where(button, .card:not(.mud))::before, #app :where(button, .card:not(.mud))::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -2px;
+  border: inherit;
+  border-radius: inherit;
+}
+#app :where(button, .card:not(.mud))::before {
+  bottom: calc(-2px - var(--lift));
+  background: var(--wall) left bottom / 8px 8px repeat-x border-box;
+  box-shadow: 0 3px 0 var(--edge);
+}
+#app :where(button, .card:not(.mud))::after { background: inherit; box-shadow: var(--ring); }
+#app button { background-color: var(--surface); }
+#app button.primary { --lift: 7px; --wall: var(--pale) var(--side-ink); margin-bottom: 6px; background-color: var(--pale); border-color: var(--pale); color: var(--bg); }
+#app .go button.primary, #app .win .primary { --lift: 5px; margin-bottom: 0; }
+#app .pass button.primary { --wall: var(--seat) var(--side-ink); background-color: var(--seat); border-color: var(--seat); }
+#app .pass button:not(.primary) { border-color: var(--seat); }
+#app .seg button[aria-pressed="true"] { --wall: var(--pale) var(--side-ink); background-color: var(--pale); border-color: var(--pale); }
+
+/* Cards are the thickest tiles, under a light from above. A picked one stays latched down. */
+#app .card:not(.mud) {
+  --lift: 8px;
+  background: var(--surface) var(--falloff) left bottom / 8px 24px repeat-x;
+}
+.board { gap: 14px 9px; padding-bottom: 11px; }
+.chosen { margin-bottom: 8px; }
+.example { padding-bottom: 8px; }
+#app .example .card { --lift: 5px; }
+#app .card.sel { --lift: 2px; translate: 0 6px; border-color: var(--pale); --ring: 0 0 0 2px var(--pale); background-color: var(--surface-2); }
+#app .card.hint { border: 2px dashed var(--pale); --ring: 0 0 0 2px var(--pale); }
+#app .card.good { border-color: #7be0a4; --ring: 0 0 0 2px #7be0a4; }
+#app .card.bad { border-color: var(--red); --ring: 0 0 0 2px var(--red); }
+#app .card.dark:not(.good) { background: #060919; }
+#app .card.mud { background: var(--side-lit) left top / 8px 8px, var(--surface-2); }
+
+/* Shapes sit in one line along the card's longer side, the same size whatever the count. */
+.card, .mini { container-type: size; }
+.pips { display: flex; align-items: center; justify-content: center; gap: 7cqw; width: 100%; height: 100%; }
+.pips .glyph, .card .pips .glyph, .mini .pips .glyph { flex: none; width: min(25cqw, 58cqh); height: auto; aspect-ratio: 1; }
+@container (aspect-ratio < 1) {
+  .pips { flex-direction: column; gap: 6cqh; padding-bottom: 3cqh; }
+  .card .pips .glyph { width: min(24.5cqh, 54cqw); }
+}
+/* One-line scores leave the board more height, while names still fit beside them. */
+@media (orientation: portrait) {
+  .play .scores:not(:has(:nth-child(4))) > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 3px 12px; }
+}
+
+/* Pushed in while held. */
+#app button:active:not(:disabled) { --lift: 1px; translate: 0 4px; }
+#app .card:not(.mud):has(input:active:not(:disabled)) { --lift: 1px; translate: 0 7px; }
+#app button:disabled { --lift: 3px; }
+
+/* Shapes, icons and Biscuit are lit from the top left, and stand off their tile. */
+.card .glyph, .item .art svg { filter: drop-shadow(2px 3px 0 var(--edge)); }
+.mini .glyph, .charm svg { filter: drop-shadow(1px 2px 0 var(--edge)); }
+.dog rect[fill="#f4f6ff"] { fill: url(#dither-white); }
+.dog :is(rect, ellipse)[fill="#a9bdfa"] { fill: url(#dither-ear); }
+
+/* Shop rows, charms and floors. */
+.shop .items { gap: 11px; padding-bottom: 8px; }
+#app .item.trick { border-color: var(--red); }
+#app .node { --lift: 4px; }
+.map, .shop .map { row-gap: 9px; padding-bottom: 6px; }
+#app .node.boss { border-color: var(--pale); }
+#app .node.clear { border-color: #7be0a4; }
+#app .node.miss { border-color: var(--red); }
+#app .node.skip { border-style: dashed; }
+#app .node.skip::before { content: none; }
+#app .node.here { --ring: 0 0 0 3px var(--pale); }
+#app .node.target { background-color: var(--pale); border-color: var(--pale); --wall: var(--pale) var(--side-ink); }
+#app .charm { --lift: 4px; }
+#app .charm.chewed { border: 2px dashed var(--red); }
+#app .charm.bump { border-color: var(--gold); }
+.charms { padding-bottom: 9px; }
+.slot { border-color: var(--rule); background: var(--edge); }
+.price, .item .price { background: var(--pale) var(--side-ink) left bottom / 8px 4px repeat-x; }
+
+/* Panels sit on the page with the same hard shadow. */
+.bubble, .tally, .tip, .note, .sheet > div, .turnbar { box-shadow: 0 4px 0 var(--edge); }
+.bubble { background: var(--surface); border-color: var(--pale); }
+.bubble::before { border-right-color: var(--pale); }
+.bubble::after { border-right-color: var(--surface); }
+.bubble::before, .bubble::after { z-index: 1; }
+.tally { border-color: var(--rule); }
+.turnbar i { background-image: var(--side-ink); background-size: 8px 8px; }
+.scores div { box-shadow: 0 3px 0 var(--edge); }
+.ranks { padding-bottom: 4px; }
+.ranks li { box-shadow: 0 4px 0 var(--edge); }
+.tally-sum .term { background-image: var(--side-ink); background-size: 8px 8px; background-position: left bottom; background-repeat: repeat-x; box-shadow: 0 4px 0 var(--edge); padding-bottom: 8px; }
+.totalbox { background-color: var(--pale); }
+
+/* Text boxes and the tab track are sunk into the page. */
+.field, .names input, .picks select { box-shadow: inset 0 4px 0 var(--edge); }
+.tabs { background: var(--edge); }
+#app .tabs button { border: 0; background: transparent; }
+#app .tabs button::before, #app .tabs button::after { content: none; }
+#app .tabs button[aria-pressed="true"] { background: var(--surface-2) var(--side-lit) left bottom / 8px 6px repeat-x; }
+
+/* Lists stay plain: no tiles around the friends list or the other players. */
+#app .board-list li button { --lift: 3px; }
+#app .board-list { padding-bottom: 4px; }
+#app .rivals .charm { border: 0; background: none; }
+#app .rivals .charm::before, #app .rivals .charm::after { content: none; }
+#app .pass .sheet button[data-act="close"] { border: 0; }
+
+/* Big type stands off the page. */
+h1, .big { text-shadow: 3px 4px 0 var(--edge); }
+
+#toast { z-index: 11; box-shadow: 0 6px 0 var(--edge); background-image: var(--side-ink); background-size: 8px 8px; background-position: left bottom; background-repeat: repeat-x; }
+
+@media (max-height: 620px) and (orientation: portrait) {
+  #app :where(button, .card:not(.mud)) { --lift: 4px; }
+  #app button.primary { --lift: 5px; margin-bottom: 4px; }
+  #app .card:not(.mud, .sel) { --lift: 6px; }
+  #app .node, #app .charm { --lift: 3px; }
+  .board { gap: 11px 7px; padding-bottom: 8px; }
+  .shop .items { gap: 8px; padding-bottom: 6px; }
+  .map, .shop .map { row-gap: 7px; padding-bottom: 4px; }
+  .charms { padding-bottom: 6px; }
+  .shop .go .primary { font-size: 14.5px; }
+}
+/* Short windows: the setup page with five names still fits. */
+@media (min-height: 521px) and (max-height: 740px) {
+  .menu { gap: 5px; }
+  .menu .seg button, .menu .names input, .tabs button { min-height: 33px; }
+  .menu legend { margin-bottom: 1px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .board { gap: 12px 8px; }
+  .shop .items { gap: 7px; padding-bottom: 4px; }
+}

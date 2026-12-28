@@ -8,7 +8,7 @@ Open `index.html` in a browser. There is nothing to build or install.
 
 ## Hosting
 
-The game is static files, so any static host can serve it. `amplify.jsonc` sets it up for AWS Amplify: connect this repository in the Amplify console and every push to `main` deploys. `build.sh` copies the game's files into `dist`; new kinds of files (images, sounds) must be added to it.
+The game is static files, so any static host can serve it. `amplify.jsonc` sets it up for AWS Amplify: connect this repository in the Amplify console and every push to `main` deploys. `build.sh` copies the game's files into `dist`; new kinds of files (images, sounds) must be added to it. The font is Jersey (`jersey-*.woff2`), used under the SIL Open Font License.
 
 Best scores and games in progress are saved in the browser, per web address.
 
@@ -46,6 +46,8 @@ Biscuit, a little robot pup, sets each floor's challenge and runs the shop. The 
 
 - `rules.js`: cards, matching, dealing, scoring, shop. Tuning numbers are in `CONFIG` and `UPGRADES`.
 - `game.js`: screens and turn flow.
+- `styles.css`: layout. `dither.css`: the look on top of it (navy and pale, ordered dithering, raised tiles). Dither stays off faces that carry text.
+- `fx.js`: the dithered backdrop, the lit solid shapes and the press ripple. `ACTS` and `TIERS` set how big a ripple each press gets.
 - `online.js`, `friends.js`: accounts and the Friends tab.
 - `rooms.js`: group games on separate phones.
 - `CONFIG.previewDuringHandoff`: set to `true` to let the next player study their board while taking the phone.
