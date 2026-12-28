@@ -18,6 +18,7 @@
   let tab = 'setup'; // setup | info, on the menu
   let quip = ''; // Biscuit's reaction to the last setup choice
   let ask = null; // open shop dialog: { type: 'sell' | 'swap', id }
+  let peek = false; // the other players are showing, on the ready screen
   let due = 0, ticker = 0, toastTimer = 0, redraw = 0;
 
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* play unsaved */ } };
@@ -123,6 +124,7 @@
 
   function go(next) {
     view = next;
+    peek = false;
     save();
     render();
   }
@@ -584,10 +586,13 @@
   };
 
   function challenge() {
-    if (S.g.turnState.started) return host('idle', 'Catching your breath? Your cards are waiting.');
+    // On a boss floor the rule of its gimmick is part of what Biscuit says.
+    const boss = R.GIMMICKS[gimmick(me().floor)];
+    const rule = boss ? `<span class="rule"><b>${boss.name}.</b> ${boss.text}</span>` : '';
+    if (S.g.turnState.started) return host('idle', 'Catching your breath? Your cards are waiting.' + rule);
     const need = R.minimumFor(me().floor);
     const what = need ? `a match worth ${need}` : 'one match';
-    if (R.isBoss(me().floor)) return host('smug', BOSS_LINES[gimmick(me().floor)]);
+    if (boss) return host('smug', BOSS_LINES[gimmick(me().floor)] + rule);
     const hex = S.g.turnState.hex;
     if (hex) return host('happy', `A present from ${esc(S.g.players[hex.from].name)}. Find ${what} anyway.`);
     return host('smug', line([
@@ -690,11 +695,28 @@
     const owned = R.heldIds(p.upgrades).map((id) => {
       const u = R.upgradeById[id];
       const l = p.upgrades[id];
-      return `<button class="charm ${off(id) ? 'chewed' : ''}" data-act="charm" data-id="${id}" aria-label="${
+      return `<button class="charm ${off(id) ? 'chewed' : ''}" data-act="charm" data-id="${id}" data-seat="${S.g.players.indexOf(p)}" aria-label="${
         esc(u.name)}${l > 1 ? `, level ${l}` : ''}${off(id) ? ', off this turn' : ''}">${art(u)}${l > 1 ? `<small>${l}</small>` : ''}</button>`;
     });
     const empty = '<span class="slot" role="img" aria-label="Empty charm slot"></span>';
     return `<div class="charms">${owned.join('')}${empty.repeat(Math.max(0, CONFIG.charmSlots - owned.length))}</div>`;
+  }
+
+  // Where everyone else stands, highest score first, to size up before a turn.
+  function rivals() {
+    if (!peek) return '';
+    const others = S.g.players.map((p, seat) => ({ p, seat }))
+      .filter(({ seat }) => seat !== S.g.turn)
+      .sort((a, b) => b.p.total - a.p.total);
+    return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Other players"><div>
+      <ul class="rivals">${others.map(({ p, seat }) =>
+      `<li style="--seat:${SEATS[seat]}" class="${p.hearts > 0 ? '' : 'out'}">
+        <span><b>${esc(p.name)}</b><small>${
+          p.hearts <= 0 ? 'Out' : p.done ? 'Finished' : `${R.isBoss(p.floor) ? 'Boss floor' : 'Floor'} ${p.floor}`}</small></span>
+        <b>${p.total}</b>
+        ${charms(p)}
+      </li>`).join('')}</ul>
+      <button data-act="close">Back</button></div></div>`;
   }
 
   // The shop's sell and swap dialogs.
@@ -730,24 +752,27 @@
   }
   // Added to the page directly, so picked cards and the clock carry on untouched.
   function showTip(el) {
-    const open = app.querySelector('.tip')?.dataset.id;
+    const open = app.querySelector('.tip')?.dataset.key;
     closeTip();
-    const { id } = el.dataset;
-    if (open === id) return;
+    const { id, seat } = el.dataset;
+    const key = `${seat}-${id}`;
+    if (open === key) return;
     const u = R.upgradeById[id];
-    const level = me().upgrades[id];
+    const level = S.g.players[seat].upgrades[id];
     if (view === 'shop') {
       ask = { type: 'sell', id };
       return render();
     }
-    const jammed = view !== 'over' && gimmick(me().floor) === 'jam';
-    const off = view !== 'over' && S.g.turnState.chewed === id;
+    const mine = view !== 'over' && +seat === S.g.turn;
+    const jammed = mine && gimmick(me().floor) === 'jam';
+    const off = mine && S.g.turnState.chewed === id;
     const tip = document.createElement('div');
     tip.className = 'tip';
-    tip.dataset.id = id;
+    tip.dataset.key = key;
     tip.setAttribute('role', 'status');
     tip.innerHTML = `<b>${esc(u.name)}${level > 1 ? ` <em>level ${level}</em>` : ''}</b><span>${jammed ? 'Power cut. It does nothing this turn.' : off ? 'Chewed. It does nothing this turn.' : esc(u.text)}</span>`;
-    app.querySelector('section').appendChild(tip);
+    // Inside an open dialog, so screen readers can reach it.
+    (el.closest('.sheet > div') || app.querySelector('section')).appendChild(tip);
     const row = el.closest('.charms').getBoundingClientRect();
     tip.style.top = Math.max(8, row.top - tip.offsetHeight - 6) + 'px';
     tipTimer = setTimeout(closeTip, 5000);
@@ -801,8 +826,6 @@
   // What is different about this turn: a trick from another player, or the underdog bonus.
   function notes(t) {
     const out = [];
-    const boss = R.GIMMICKS[gimmick(me().floor)];
-    if (boss) out.push(`<p class="note boss"><b>${boss.name}</b>${boss.text}</p>`);
     if (t.hex) {
       const what = t.hex.id === 'chew' && t.chewed ? `${R.upgradeById[t.chewed].name} is chewed up for this turn.`
         : R.TRICKS[t.hex.id].hit;
@@ -839,7 +862,8 @@
         ${charms(p, t.chewed, gimmick(p.floor) === 'jam')}
         ${CONFIG.previewDuringHandoff ? boardHTML() : ''}
         <button class="primary" data-act="ready">Start my ${Math.ceil(t.left / 1000)} seconds</button>
-        <button data-act="menu">Menu</button>
+        <div class="under">${solo() ? '' : '<button data-act="rivals">Other players</button>'}<button data-act="menu">Menu</button></div>
+        ${rivals()}
       </section>`;
     },
 
@@ -976,7 +1000,8 @@
     buy: (el) => buy(el.dataset.id),
     sell: (el) => sell(el.dataset.id),
     swap: (el) => swap(el.dataset.id),
-    close() { ask = null; render(); },
+    rivals() { peek = true; render(); },
+    close() { ask = null; peek = false; render(); },
     trick,
     reroll,
     done: advance,
