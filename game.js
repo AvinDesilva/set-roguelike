@@ -697,6 +697,7 @@
 
   async function enterRoom() {
     if (entering) return;
+    S.guest = document.getElementById('guest')?.value ?? S.guest;
     const name = (S.guest || '').trim();
     if (!name) {
       document.getElementById('guest')?.focus();
@@ -749,23 +750,27 @@
     if (!apart() || document.hidden) return;
     const g = S.g;
     // Nothing left to hear once the results are final.
-    if (g.over && !g.players.some(Rooms.climbing)) return;
+    if (g.over && g.reported && !g.players.some(Rooms.climbing)) return;
     if (syncing) return (again = true);
     syncing = true;
     again = false;
+    const final = g.started && !Rooms.climbing(g.players[g.turn]);
     try {
       const res = await Promise.race([
         Rooms.sync(g.room, g.started ? Rooms.stateOf(g.players[g.turn]) : null, g.took ?? null),
         new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000)),
       ]);
       g.lost = 0;
+      if (final) g.reported = true;
       if (S.g === g) heard(res);
     } catch (e) {
       if (S.g === g && !g.over) {
         if (e.message === 'That game has ended.') {
-          toast(e.message, 2600, true);
-          leave();
-        } else if (++g.lost === 3) toast('Lost the connection. Still trying.', 2600, true);
+          if (!busy) {
+            toast(e.message, 2600, true);
+            leave();
+          }
+        } else if ((g.lost = (g.lost || 0) + 1) === 3) toast('Lost the connection. Still trying.', 2600, true);
       }
     }
     syncing = false;
@@ -790,7 +795,7 @@
       g.players = Rooms.merge(g.players, res.players, g.room.seat, freshPlayer);
       g.pending = res.hex;
       if (g.took && res.hex?.n !== g.took) delete g.took;
-      if (me().gone) {
+      if (me().gone && !busy) {
         toast('The others finished without you.', 2600, true);
         return leave();
       }
@@ -1128,7 +1133,7 @@
         <input id="guest" class="field" data-guest maxlength="14" autocomplete="nickname" enterkeyhint="go"
           aria-label="Your name" placeholder="Your name" value="${esc(S.guest || Online.user()?.name || '')}">
         <button class="primary" data-act="enter">${invite ? 'Join game' : 'Get invite code'}</button>
-        <button data-act="leave">Back</button>
+        <button data-act="back">Back</button>
       </section>`;
     },
 
@@ -1203,7 +1208,8 @@
         </button>`;
       }).join('');
       const t = S.g.shop.trick;
-      const prank = t ? `<button class="item trick" data-act="trick" ${p.wallet < t.price ? 'disabled' : ''}>
+      const rival = t && S.g.players[t.target];
+      const prank = rival && !rival.hex && Rooms.climbing(rival) ? `<button class="item trick" data-act="trick" ${p.wallet < t.price ? 'disabled' : ''}>
           <span class="art">${PAW}</span>
           <span><b>${R.TRICKS[t.id].name} <em>on ${esc(S.g.players[t.target].name)}</em></b><span>${R.TRICKS[t.id].text}</span></span>
           <span class="price">${t.price || 'Free'}</span>
@@ -1320,6 +1326,11 @@
     enter: enterRoom,
     share,
     leave,
+    // Backing out of the name screen leaves any game already under way alone.
+    back() {
+      invite = null;
+      go('menu');
+    },
     // Leaving a game in progress takes a second tap.
     quit() {
       if (leaving) return leave();
@@ -1411,7 +1422,7 @@
     const code = Rooms.codeFrom(location.search);
     if (code) history.replaceState(null, '', location.pathname);
     if (code && !Rooms.ready) toast('This copy of the game can’t join others.', 2600, true);
-    if (apart() && !S.g.over && Rooms.ready && (!code || code === S.g.room.code)) {
+    if (apart() && Rooms.ready && (!code || code === S.g.room.code)) {
       go(S.g.phase);
       sync();
     } else if (code && Rooms.ready) askName(code);

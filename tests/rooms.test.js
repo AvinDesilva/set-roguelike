@@ -51,3 +51,9 @@ test('calls go to the database as a visitor, and refusals read plainly', async (
   assert.equal(sent.init.headers.apikey, 'public');
   assert.equal(Rooms.create().ready, false);
 });
+
+test('a lone survivor wins only after playing as long as those who fell', () => {
+  const fell = { ...fresh(), hearts: 0, hist: [10, 20, 30, 30] };
+  assert.equal(Rooms.isOver([fell, fresh()]), false);
+  assert.equal(Rooms.isOver([fell, { ...fresh(), hist: [0, 0, 0, 0] }]), true);
+});

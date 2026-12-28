@@ -98,9 +98,14 @@
   }
 
   const climbing = (p) => !p.gone && p.hearts > 0 && !p.done;
-  // Over once nobody is still climbing, or only one player is left standing.
-  const isOver = (players) =>
-    !players.some(climbing) || players.filter((p) => !p.gone && p.hearts > 0).length <= 1;
+  // Over once nobody is still climbing, or one player is left standing and has taken as many
+  // turns as anyone who fell. Without that, a phone that never played would outlast them all.
+  function isOver(players) {
+    if (!players.some(climbing)) return true;
+    const standing = players.filter((p) => !p.gone && p.hearts > 0);
+    const fallen = players.filter((p) => !p.gone && p.hearts <= 0);
+    return standing.length <= 1 && fallen.every((p) => standing[0].hist.length >= p.hist.length);
+  }
 
   const api = { create, codeFrom, linkFor, stateOf, clean, cleanSetup, merge, sameTurns, climbing, isOver };
   if (typeof module !== 'undefined') module.exports = api;
