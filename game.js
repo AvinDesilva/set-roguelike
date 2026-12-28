@@ -424,8 +424,13 @@
     g.saved = 'Saving to your account…';
     const p = g.players[0];
     Online.submit({ floors: g.floors, mode: g.mode, secs: g.secs, score: p.total, cleared: p.hearts > 0 })
-      .then((sent) => {
-        g.saved = sent ? `Saved for ${user.name}` : 'Not sent yet. It will go when you’re back online.';
+      .then((result) => {
+        g.saved = {
+          sent: `Saved for ${user.name}`,
+          waiting: 'Not sent yet. It will go when you’re back online.',
+          signedout: `You were signed out. Sign in as ${user.name} to send this score.`,
+          rejected: 'The leaderboard didn’t accept this score.',
+        }[result];
         if (S.g === g && view === 'over') go('over');
       });
   }
