@@ -8,7 +8,7 @@ Open `index.html` in a browser. There is nothing to build or install.
 
 ## Hosting
 
-The game is static files, so any static host can serve it. `amplify.jsonc` sets it up for AWS Amplify: connect this repository in the Amplify console and every push to `main` deploys. `build.sh` copies the game's files into `dist`; new kinds of files (images, sounds) must be added to it.
+The game is static files, so any static host can serve it. `amplify.jsonc` sets it up for AWS Amplify: connect this repository in the Amplify console and every push to `main` deploys. `build.sh` copies the game's files into `dist`; new kinds of files (images, sounds) must be added to it. The font is Jersey (`jersey-*.woff2`), used under the SIL Open Font License.
 
 Best scores and games in progress are saved in the browser, per web address.
 

@@ -6,6 +6,14 @@
   --side-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%230b1030' d='M0 0h1v1h-1zM2 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1z'/%3E%3C/svg%3E");
   --falloff: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%2336429a' d='M2 2h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM1 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1z'/%3E%3C/svg%3E");
 }
+/* Jersey: chunky pixel letters with digits that can't be mistaken for each other. The coarser cut
+   is for big type and the finer one for reading. It is drawn small, so size-adjust brings it up
+   to the sizes the layout was made for. It has one weight, which stands in for all of them. */
+@font-face { font-family: Jersey; src: url(jersey-20.woff2) format("woff2"); font-weight: 100 900; font-display: swap; size-adjust: 124%; }
+@font-face { font-family: "Jersey Big"; src: url(jersey-10.woff2) format("woff2"); font-weight: 100 900; font-display: swap; size-adjust: 124%; }
+body { font-family: Jersey, ui-rounded, system-ui, sans-serif; font-synthesis: none; letter-spacing: 0.01em; }
+h1, .big, .turnbar, .tally-sum .term b, .ranks b, .pop { font-family: "Jersey Big", Jersey, ui-rounded, system-ui, sans-serif; }
+
 :root { --edge: #03051a; --lift: 4px; --pale: #e9eaff; --rule: #6473cf; --surface: #121945; --surface-2: #1d2663; }
 
 body::before { content: none; }
@@ -151,6 +159,7 @@ h1, .big { text-shadow: 3px 4px 0 var(--edge); }
   .shop .items { gap: 8px; padding-bottom: 6px; }
   .map, .shop .map { row-gap: 7px; padding-bottom: 4px; }
   .charms { padding-bottom: 6px; }
+  .shop .go .primary { font-size: 14.5px; }
 }
 /* Short windows: the setup page with five names still fits. */
 @media (min-height: 521px) and (max-height: 740px) {
