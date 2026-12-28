@@ -586,10 +586,13 @@
   };
 
   function challenge() {
-    if (S.g.turnState.started) return host('idle', 'Catching your breath? Your cards are waiting.');
+    // On a boss floor the rule of its gimmick is part of what Biscuit says.
+    const boss = R.GIMMICKS[gimmick(me().floor)];
+    const rule = boss ? `<span class="rule"><b>${boss.name}.</b> ${boss.text}</span>` : '';
+    if (S.g.turnState.started) return host('idle', 'Catching your breath? Your cards are waiting.' + rule);
     const need = R.minimumFor(me().floor);
     const what = need ? `a match worth ${need}` : 'one match';
-    if (R.isBoss(me().floor)) return host('smug', BOSS_LINES[gimmick(me().floor)]);
+    if (boss) return host('smug', BOSS_LINES[gimmick(me().floor)] + rule);
     const hex = S.g.turnState.hex;
     if (hex) return host('happy', `A present from ${esc(S.g.players[hex.from].name)}. Find ${what} anyway.`);
     return host('smug', line([
@@ -822,8 +825,6 @@
   // What is different about this turn: a trick from another player, or the underdog bonus.
   function notes(t) {
     const out = [];
-    const boss = R.GIMMICKS[gimmick(me().floor)];
-    if (boss) out.push(`<p class="note boss"><b>${boss.name}</b>${boss.text}</p>`);
     if (t.hex) {
       const what = t.hex.id === 'chew' && t.chewed ? `${R.upgradeById[t.chewed].name} is chewed up for this turn.`
         : R.TRICKS[t.hex.id].hit;
