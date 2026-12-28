@@ -50,7 +50,7 @@
   };
   const glyph = (shape, color, fill) =>
     `<svg viewBox="0 0 100 100" class="glyph ${color}" aria-hidden="true"><path d="${PATHS[shape]}" fill="${
-      fill === 'solid' ? 'currentColor' : fill === 'striped' ? `url(#stripe-${color})` : 'none'}"/></svg>`;
+      fill === 'solid' ? `url(#solid-${shape}-${color})` : fill === 'striped' ? `url(#stripe-${color})` : 'none'}"/></svg>`;
   const say = (c) => `${c.count} ${c.color} ${c.fill} ${c.shape}${c.count > 1 ? 's' : ''}`;
   const cardHTML = (c, i, cls = '') =>
     `<label class="card ${cls}" data-act="pick" data-i="${i}">${glyph(c.shape, c.color, c.fill).repeat(c.count)}

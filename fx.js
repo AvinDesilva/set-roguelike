@@ -5,24 +5,51 @@
   const PIXEL = 6; // screen pixels per art pixel
 
   // ---------- dithered fills ----------
-  // Base colour, a lit top-left corner and a shadowed bottom-right, all by threshold.
-  function pattern(id, base, light, dark) {
-    const N = 14;
-    let cells = '';
+  // How brightly each solid is lit at a point, from -1 (shadow) to 1 (highlight). The light is
+  // at the top left. Points run from 0 to 1 across the shape's own box.
+  const facets = (levels, cx, cy, start) => (x, y) => {
+    const turn = (Math.atan2(y - cy, x - cx) / (2 * Math.PI) + 1 - start) % 1;
+    return levels[Math.floor(turn * levels.length)];
+  };
+  const SOLIDS = {
+    // A ball.
+    circle(x, y) {
+      const [a, b] = [x * 2 - 1, y * 2 - 1];
+      return (-0.5 * a - 0.62 * b + 0.6 * Math.sqrt(Math.max(0, 1 - a * a - b * b))) * 1.7 - 0.45;
+    },
+    // A block with cut edges around a flat top.
+    square(x, y) {
+      const edge = Math.min(x, y, 1 - x, 1 - y);
+      if (edge > 0.2) return 0;
+      return edge === y ? 0.9 : edge === x ? 0.5 : edge === 1 - x ? -0.6 : -0.95;
+    },
+    // A pyramid seen from above its front edge: two faces.
+    triangle: (x, y) => (x < 0.5 + (y - 0.3) * 0.16 ? 0.7 - y * 0.55 : -0.35 - y * 0.5),
+    // Ten facets, two to a point, rising to the middle.
+    star: facets([-0.7, -0.2, -0.95, -0.1, -0.5, 0.75, 0.2, 0.95, 0.3, 0.6], 0.5, 0.53, -0.05),
+    // A cut gem: six facets around the middle.
+    hexagon: facets([-0.75, -0.95, -0.3, 0.45, 0.95, 0.1], 0.5, 0.5, 1 / 12),
+  };
+  const INKS = {
+    red: ['#f4768f', '#ffc4ce', '#a83560'], blue: ['#6da6ff', '#c0dbff', '#345ab8'], gold: ['#f2c14e', '#ffeab3', '#aa711c'],
+  };
+  function pattern(id, [base, light, dark], lit, N) {
+    const runs = { [light]: '', [dark]: '' };
     for (let y = 0; y < N; y++)
       for (let x = 0; x < N; x++) {
-        const t = (x + y) / (2 * N - 2);
-        const bar = (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16;
-        const fill = (t - 0.5) * 2.2 > bar ? dark : (0.34 - t) * 2.2 > bar ? light : null;
-        if (fill) cells += `<rect x="${x / N}" y="${y / N}" width="${1.04 / N}" height="${1.04 / N}" fill="${fill}"/>`;
+        const v = lit((x + 0.5) / N, (y + 0.5) / N);
+        if (Math.abs(v) * 16 > BAYER[(y % 4) * 4 + (x % 4)] + 0.5) runs[v > 0 ? light : dark] += `M${x} ${y}h1v1h-1z`;
       }
-    return `<pattern id="dither-${id}" width="1" height="1" patternContentUnits="objectBoundingBox">
-      <rect width="1" height="1" fill="${base}"/><g shape-rendering="crispEdges">${cells}</g></pattern>`;
+    return `<pattern id="${id}" width="1" height="1" viewBox="0 0 ${N} ${N}" preserveAspectRatio="none">
+      <rect width="${N}" height="${N}" fill="${base}"/>${Object.entries(runs).map(([ink, d]) =>
+      `<path d="${d}" fill="${ink}" shape-rendering="crispEdges"/>`).join('')}</pattern>`;
   }
+  const slope = (x, y) => (0.75 - x - y) * 0.9;
   document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${
-    pattern('red', '#f4768f', '#ffb3c0', '#b8436b') + pattern('blue', '#6da6ff', '#abd0ff', '#3f68c4')
-    + pattern('gold', '#f2c14e', '#ffe29a', '#bd8526') + pattern('white', '#f4f6ff', '#ffffff', '#a9b4e4')
-    + pattern('ear', '#a9bdfa', '#cfdbff', '#6f80c8')}</defs></svg>`);
+    Object.keys(SOLIDS).flatMap((shape) => Object.keys(INKS).map((ink) =>
+      pattern(`solid-${shape}-${ink}`, INKS[ink], SOLIDS[shape], 18))).join('')
+    + pattern('dither-white', ['#f4f6ff', '#ffffff', '#a0abdf'], slope, 28)
+    + pattern('dither-ear', ['#a9bdfa', '#cfdbff', '#6575c2'], slope, 16)}</defs></svg>`);
 
   // ---------- backdrop ----------
   // A lamp above the top of the screen, its light broken into pixels.
@@ -139,20 +166,18 @@
     return '#e9eaff';
   }
 
-  if (typeof document.addEventListener === 'function') {
-    // Captured, so it is read before the game redraws the screen.
-    document.addEventListener('click', (e) => {
-      const el = e.target.closest?.('[data-act]');
-      if (!el || el.disabled) return;
-      // A card's click comes twice, from its face and from its switch. Ripple once.
-      if (el.classList.contains('card') && e.target.tagName !== 'INPUT') return;
-      const box = el.getBoundingClientRect();
-      // A keyboard press has no point of its own.
-      last = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY }
-        : { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-      burst(ACTS[el.dataset.act] || 1, tint(el));
-    }, true);
-  }
+  // Captured, so it is read before the game redraws the screen.
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest?.('[data-act], button');
+    if (!el || el.disabled) return;
+    // A card's click comes twice, from its face and from its switch. Ripple once.
+    if (el.classList.contains('card') && e.target.tagName !== 'INPUT') return;
+    const box = el.getBoundingClientRect();
+    // A keyboard press has no point of its own.
+    last = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY }
+      : { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    burst(ACTS[el.dataset.act] || (el.matches('.primary') ? 3 : 1), tint(el));
+  }, true);
 
   root.FX = { burst };
 })(this);
