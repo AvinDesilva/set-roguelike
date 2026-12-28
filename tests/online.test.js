@@ -22,7 +22,7 @@ function fake() {
       getSession: async () => reply('getSession', undefined, { session: server.signedIn ? {} : null }),
     },
   };
-  return { server, storage, online: create(client, storage) };
+  return { server, storage, client, online: create(client, storage) };
 }
 const run = { floors: 8, mode: 'classic', secs: 90, score: 500, cleared: true };
 const submitted = (server) => server.calls.filter(([name]) => name === 'terino_submit').map(([, args]) => args);
@@ -34,7 +34,7 @@ test('with no backend, accounts are off', () => {
 test('sign up uses a made-up address and lowercases the name', async () => {
   const { server, online } = fake();
   await online.signUp(' Rex ', 'longenough');
-  assert.equal(server.calls[0][1].email, 'rex@players.set-roguelike.amplify.app');
+  assert.equal(server.calls.find(([name]) => name === 'enter')[1].email, 'rex@players.set-roguelike.amplify.app');
   assert.deepEqual(online.user(), { id: 'u1', name: 'rex' });
 });
 
@@ -101,4 +101,58 @@ test('a sign-up cut off before the player row is made heals on the next request'
   server.calls.length = 0;
   await online.friends();
   assert.deepEqual(server.calls.map(([name]) => name), ['terino_join', 'terino_friends']);
+});
+
+// Adds Google to the stand-in: what the server knows the player as, and the redirect out.
+function fakeGoogle(known) {
+  const world = fake();
+  const { server, client } = world;
+  server.profile = known;
+  client.auth.getMethods = async () => ({ data: { social: [{ id: 'google' }] }, error: null });
+  client.auth.signIn.social = async (args) => { server.calls.push(['social', args]); return { data: { url: 'https://accounts.google.test/' }, error: null }; };
+  client.auth.getSession = async () => ({ data: { session: server.signedIn ? { user: { id: 'g1' } } : null }, error: null });
+  const rpc = client.rpc;
+  client.rpc = async (fn, args) => {
+    const res = await rpc(fn, args);
+    return fn === 'terino_me' && !res.error ? { ...res, data: server.profile } : res;
+  };
+  return world;
+}
+
+test('a first Google sign-in asks for a username before anything else', async () => {
+  const { server, online } = fakeGoogle(null);
+  assert.equal(await online.hasGoogle(), true);
+  assert.equal(await online.google('https://terino.test/'), 'https://accounts.google.test/');
+  assert.equal(online.returning(), true);
+  server.signedIn = true;
+  await online.resume();
+  assert.equal(online.user(), null);
+  assert.equal(online.unnamed(), true);
+  await online.claim(' Rex ');
+  assert.deepEqual(server.calls.find(([name]) => name === 'terino_claim')[1], { name: 'rex' });
+  assert.deepEqual(online.user(), { id: 'g1', name: 'rex' });
+  assert.equal(online.unnamed(), false);
+  assert.equal(online.returning(), false);
+});
+
+test('a returning Google player is signed straight in', async () => {
+  const { server, online } = fakeGoogle('fido');
+  await online.google('https://terino.test/');
+  server.signedIn = true;
+  await online.resume();
+  assert.deepEqual(online.user(), { id: 'g1', name: 'fido' });
+});
+
+test('coming back from Google without finishing says so once', async () => {
+  const { online } = fakeGoogle(null);
+  await online.google('https://terino.test/');
+  await assert.rejects(online.resume(), /didn’t finish/);
+  assert.equal(online.returning(), false);
+});
+
+test('a name a Google player holds cannot be signed up', async () => {
+  const { server, online } = fake();
+  server.refuse.terino_name_free = { data: false, error: null, status: 200 };
+  await assert.rejects(online.signUp('rex', 'longenough'), /taken/);
+  assert.equal(server.calls.some(([name]) => name === 'enter'), false);
 });

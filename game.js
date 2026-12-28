@@ -960,27 +960,37 @@
   const DEALT = '.board .card, .items .item, .map .node, .names input, .example .card, .ranks li, .menu li, .charm';
   let shown = '';
   let settle = 0;
-  function render() {
+  let entered = 0;
+  const ENTRANCE = 1100; // ms, long enough for everything to be dealt in
+  // `arrived`: the same screen drawn again because its data came in, so an entrance still
+  // playing should carry on rather than be cut off.
+  function render(arrived) {
     app.innerHTML = screens[view]();
     app.dataset.screen = view;
     const key = view === 'menu' ? `menu-${tab}` : view === 'shop' ? `shop-${S.g.shop.rerollCost}` : view;
-    if (key === shown) return;
-    shown = key;
-    window.scrollTo(0, 0);
+    const since = Date.now() - entered;
+    const carryOn = key === shown && arrived === true && since < ENTRANCE;
+    if (key === shown && !carryOn) return;
+    if (!carryOn) {
+      shown = key;
+      entered = Date.now();
+      window.scrollTo(0, 0);
+    }
     const section = app.querySelector('section');
     section.classList.add('enter');
+    section.style.setProperty('--t', `${carryOn ? since : 0}ms`);
     [...section.children].forEach((el, i) => el.style.setProperty('--i', i));
     section.querySelectorAll(DEALT).forEach((el, i) => el.style.setProperty('--i', i));
     clearTimeout(settle);
     // Drop the class once dealt, so it cannot override the scoring twitches.
-    settle = setTimeout(() => section.classList.remove('enter'), 1100);
+    settle = setTimeout(() => section.classList.remove('enter'), ENTRANCE - (carryOn ? since : 0));
   }
 
   const actions = {
     charm: showTip,
     tab(el) {
       tab = el.dataset.v;
-      if (tab === 'friends') Friends.open(S, () => { if (view === 'menu' && tab === 'friends') render(); });
+      if (tab === 'friends') Friends.open(S, () => { if (view === 'menu' && tab === 'friends') render(true); });
       render();
     },
     ...Friends.actions,
@@ -1052,7 +1062,14 @@
     // Games saved before bosses had gimmicks.
     if (g && !g.bosses) g.bosses = R.rollBosses(g.floors);
     view = 'menu';
+    // Back from Google: go straight to the tab that was left.
+    const back = Friends.ready && Friends.returning();
+    if (back) {
+      tab = 'friends';
+      Friends.open(S, () => { if (view === 'menu' && tab === 'friends') render(true); });
+    }
     render();
+    if (back) Friends.finish();
     // Sends any run that finished without a signal.
     if (Online.ready) Online.flush();
   }
