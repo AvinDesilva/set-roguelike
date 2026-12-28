@@ -4,6 +4,16 @@
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const PIXEL = 6; // screen pixels per art pixel
 
+  // A canvas is rounded up to whole art pixels, so it sits in a layer that clips it to the
+  // screen. Otherwise a phone can widen the page to fit it.
+  function layer(id) {
+    const el = document.createElement('div');
+    el.id = id;
+    el.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(el);
+    return el;
+  }
+
   // ---------- dithered fills ----------
   // How brightly each solid is lit at a point, from -1 (shadow) to 1 (highlight). The light is
   // at the top left. Points run from 0 to 1 across the shape's own box.
@@ -54,9 +64,7 @@
   // ---------- backdrop ----------
   // A lamp above the top of the screen, its light broken into pixels.
   const back = document.createElement('canvas');
-  back.id = 'backdrop';
-  back.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(back);
+  layer('backdrop').appendChild(back);
   let painted = '';
   function light() {
     const ART = 3;
@@ -100,9 +108,7 @@
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const canvas = document.createElement('canvas');
-  canvas.id = 'fx';
-  canvas.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(canvas);
+  layer('fx').appendChild(canvas);
   const ctx = canvas.getContext('2d');
   let live = [];
   let frame = 0;

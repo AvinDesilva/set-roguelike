@@ -9,7 +9,11 @@
 :root { --edge: #03051a; --lift: 4px; --pale: #e9eaff; --rule: #6473cf; --surface: #121945; --surface-2: #1d2663; }
 
 body::before { content: none; }
-#backdrop, #fx { position: fixed; top: 0; left: 0; pointer-events: none; image-rendering: pixelated; }
+#backdrop, #fx { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#backdrop canvas, #fx canvas { display: block; image-rendering: pixelated; }
+/* A scrollbar coming and going would change the width of everything. The page still scrolls. */
+section { scrollbar-width: none; }
+section::-webkit-scrollbar { display: none; }
 #backdrop { z-index: -1; }
 /* The press ripple: one art pixel is six screen pixels. */
 #fx { z-index: 10; }
@@ -147,6 +151,12 @@ h1, .big { text-shadow: 3px 4px 0 var(--edge); }
   .shop .items { gap: 8px; padding-bottom: 6px; }
   .map, .shop .map { row-gap: 7px; padding-bottom: 4px; }
   .charms { padding-bottom: 6px; }
+}
+/* Short windows: the setup page with five names still fits. */
+@media (min-height: 521px) and (max-height: 740px) {
+  .menu { gap: 5px; }
+  .menu .seg button, .menu .names input, .tabs button { min-height: 33px; }
+  .menu legend { margin-bottom: 1px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .board { gap: 12px 8px; }
