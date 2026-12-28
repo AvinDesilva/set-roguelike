@@ -29,6 +29,8 @@
     // Last place and this far behind the leader: bonus mult on every match.
     underdogGap: 60,
     underdogMult: 1,
+    // With the time bonus on, the most a match can earn for speed.
+    speedBonus: 20,
     // Boss gimmicks, in seconds.
     darkEvery: 4,
     zoomEvery: 8,
@@ -217,6 +219,11 @@
     return { chips, mult, total: Math.round(chips * mult), steps };
   }
 
+  // Points for finding a match fast: the share of the turn's clock still left, so 30, 60
+  // and 90 second turns all pay the same. Added after mult, and never counts toward a
+  // floor's minimum.
+  const speedBonus = (left, full) => Math.round(CONFIG.speedBonus * Math.min(1, Math.max(0, left / full)));
+
   const priceOf = (u, upgrades) =>
     u.kind === 'heart' ? u.price : Math.round(u.price * (1 + 0.6 * (upgrades[u.id] || 0)));
 
@@ -354,7 +361,7 @@
     cardKey, why, isSet, findSets, shapesFor, makeDeck, makeSet, plantBoard, dealBoard,
     heldIds, slotsFull, needsSlot, sellValue, sellBlock, TRICKS, chewable, chewPick, activeUpgrades,
     GIMMICKS, rollBosses, zoomies, trickTarget, rollTrick, isUnderdog, mudCards, leashed,
-    scoreSet, priceOf, canOffer, rollShop, turnSeconds, minimumFor, actOf, isBoss, canSkip,
+    scoreSet, speedBonus, priceOf, canOffer, rollShop, turnSeconds, minimumFor, actOf, isBoss, canSkip,
   };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Rules = api;

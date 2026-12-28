@@ -39,6 +39,7 @@ Biscuit, a little robot pup, sets each floor's challenge and runs the shop. The 
 - Miss the clock and you lose a heart. Four misses and you are out.
 - The clock loses 3 seconds every 3 floors (never below 10, before upgrades).
 - A match scores chips × mult. Each card adds 5 chips plus bonuses. Each differing trait adds 1 mult, and combos add or multiply more.
+- Time bonus (optional): a match earns up to 20 extra points for the share of the clock left. It doesn't count toward a floor's minimum, and solo best scores are kept apart.
 - Shop: charms (pet gear that boosts colors, shapes, fills or combos, plus two new shapes and two tools) and spare hearts. A player holds three charms and can sell them for half.
 - In a group, a player far behind can buy a trick against the leader, and a distant last place gets +1 mult.
 - Highest score among the players still standing wins.
