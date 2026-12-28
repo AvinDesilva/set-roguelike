@@ -134,6 +134,7 @@
   function burst(tier, color = '#e9eaff', pads) {
     if (still()) return;
     const from = pads ? pads.filter(Boolean).map(outline) : last;
+    pads?.filter(Boolean).forEach(dull); // the game is about to move these itself
     if (!from.length) return;
     const t = TIERS[tier];
     const w = Math.ceil(innerWidth / PIXEL);
@@ -154,6 +155,78 @@
     live.push({ ...t, reach, color, from, far, front: 0, born: performance.now() });
     if (!frame) frame = requestAnimationFrame(draw);
   }
+
+  // ---------- shine ----------
+  const shines = new Map(); // element: its shine in progress
+  const TIP = 11; // degrees
+
+  // A redraw can replace the button that was pressed. This finds the one that took its place.
+  const twin = (el) => {
+    const data = Object.entries(el.dataset).map(([k, v]) =>
+      `[data-${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}="${CSS.escape(v)}"]`).join('');
+    return data && document.querySelector(`#app ${el.tagName.toLowerCase()}${data}`);
+  };
+
+  // Tips a pad toward where it was pressed and runs the rainbow across it from that side, for as
+  // long as its ripple lasts. `held`: a finger is on it, so keep its edges until that lifts.
+  function shine(el, ms = 430, at = null, held = false) {
+    if (shines.has(el) && !held) return;
+    dull(el);
+    const p = outline(el);
+    // -1 to 1 across the pad, from the middle.
+    const x = at ? Math.max(-1, Math.min(1, ((at.x - p.left) / p.width) * 2 - 1)) : -1;
+    const y = at ? Math.max(-1, Math.min(1, ((at.y - p.top) / p.height) * 2 - 1)) : 0;
+    const s = { ms, x, y, width: p.width, held, born: performance.now() };
+    dress(el, s);
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+  function dress(el, s) {
+    s.band = el.appendChild(document.createElement('dither-shine'));
+    s.band.setAttribute('aria-hidden', 'true');
+    s.band.classList.toggle('held', s.held);
+    shines.set(el, s);
+    if (still()) return;
+    // Wide pads tip less, or their ends would swing too far.
+    const deg = TIP * Math.min(1, 130 / s.width);
+    const turn = (k) => `perspective(${Math.max(420, s.width * 2)}px) rotateX(${-s.y * deg * k}deg) rotateY(${(s.x < 0 ? -1 : 1) * deg * k}deg)`;
+    s.tilt = el.animate([{ transform: turn(0) }, { transform: turn(1), offset: 0.25 }, { transform: turn(-0.7), offset: 0.65 }, { transform: turn(0) }],
+      { duration: s.ms, easing: 'ease-out' });
+    s.tilt.currentTime = Math.max(0, performance.now() - s.born);
+  }
+  function dull(el) {
+    const s = shines.get(el);
+    if (!s) return;
+    s.tilt?.cancel();
+    s.band.remove();
+    shines.delete(el);
+  }
+  // Moves every shine to where its ripple's front is, in whole tiles so the pixels stay on their grid.
+  function gleam(now) {
+    for (const [el, s] of [...shines]) {
+      const t = Math.max(0, now - s.born) / s.ms;
+      if (!el.isConnected) {
+        dull(el);
+        const next = t < 1 && twin(el);
+        if (next && !shines.has(next)) dress(next, Object.assign(s, { held: false }));
+        continue;
+      }
+      if (t >= 1 || still()) {
+        s.band.style.removeProperty('--at');
+        if (!s.held) dull(el);
+        continue;
+      }
+      const run = (s.width + 80) * (1 - (1 - t) ** 2);
+      const left = Math.round((s.x < 0 ? run - 80 : s.width - run) / 8) * 8;
+      s.band.style.setProperty('--at', `${left}px`);
+    }
+  }
+  // After the click that follows, so the press still lands.
+  const release = () => setTimeout(() => {
+    shines.forEach((s) => { s.held = false; s.band.classList.remove('held'); });
+    if (shines.size && !frame) frame = requestAnimationFrame(draw);
+  }, 0);
+  addEventListener('pointerup', release, true);
+  addEventListener('pointercancel', release, true);
 
   // Rocks the pads the front reached since the last frame.
   function rock(r, front) {
@@ -197,7 +270,9 @@
         }
       }
     }
-    frame = live.length ? requestAnimationFrame(draw) : 0;
+    gleam(now);
+    const moving = live.length || [...shines.values()].some((s) => !s.held || now - s.born < s.ms);
+    frame = moving ? requestAnimationFrame(draw) : 0;
   }
 
   // A press ripples in the colour of what was pressed.
@@ -214,9 +289,9 @@
     const el = e.target.closest?.('[data-act], button');
     if (!el || el.disabled || el.querySelector('input:disabled')) return;
     last = [outline(el)];
-    // A picked card leans toward the side it was pressed on.
-    if (el.classList.contains('card') && e.clientX) el.style.setProperty('--side', e.clientX < last[0].left + last[0].width / 2 ? 1 : -1);
-    burst(ACTS[el.dataset.act] || (el.matches('.primary') ? 3 : 1), tint(el));
+    const tier = ACTS[el.dataset.act] || (el.matches('.primary') ? 3 : 1);
+    shine(el, TIERS[tier].ms, e.clientX ? { x: e.clientX, y: e.clientY } : null, e.type === 'pointerdown');
+    burst(tier, tint(el));
   }
   // The water moves as the pad goes down, not when it is let go.
   document.addEventListener('pointerdown', (e) => { if (e.isPrimary && !e.button) press(e); }, true);
@@ -226,5 +301,5 @@
     if (e.detail === 0 && !(e.target.tagName !== 'INPUT' && e.target.closest?.('.card'))) press(e);
   }, true);
 
-  root.FX = { burst };
+  root.FX = { burst, shine };
 })(this);

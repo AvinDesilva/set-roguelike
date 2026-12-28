@@ -85,13 +85,9 @@
     app.querySelectorAll('.board .card').forEach((el) => {
       const i = +el.dataset.i;
       const on = sel.includes(i);
-      const tilt = el.matches('.sel, .good') ? getComputedStyle(el).transform : 'none';
       el.classList.remove('sel', 'good', 'bad', 'hint');
       if (on) el.classList.add(picked);
       else if (hints.includes(i)) el.classList.add('hint');
-      // A card that stops swaying settles from wherever it was, rather than snapping flat.
-      el.style.setProperty('--from', tilt);
-      if (!on && tilt !== 'none') el.animate([{ transform: tilt }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
       const input = el.querySelector('input');
       if (input) input.checked = on;
     });
@@ -342,6 +338,7 @@
       wake = () => { clearTimeout(timer); resolve(); };
     });
     const bump = (el) => { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
+    const lift = (card) => { bump(card); window.FX?.shine(card); };
     const show = (n) => String(+n.toFixed(1));
     const roll = async (el, from, to, ms) => {
       const ticks = fast ? 1 : 18;
@@ -373,13 +370,13 @@
         label.textContent = step.chips ? `${step.label} +${step.chips} chips` : step.label;
         if (step.chips) {
           chips += step.chips;
-          bump(cards[step.card]);
+          lift(cards[step.card]);
           pop(cards[step.card], `+${step.chips}`);
           chipsBox.textContent = show(chips);
           bump(chipsBox.parentNode);
         } else {
           mult = step.times ? mult * step.times : mult + step.mult;
-          cards.forEach(bump);
+          cards.forEach(lift);
           multBox.textContent = show(mult);
           bump(multBox.parentNode);
           label.textContent += step.times ? ` ×${step.times} mult` : ` +${step.mult} mult`;
