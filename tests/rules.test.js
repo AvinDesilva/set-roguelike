@@ -27,6 +27,12 @@ test('every board has distinct cards and enough matches', () => {
     }
 });
 
+test('the time bonus pays for the share of the clock left', () => {
+  assert.strictEqual(R.speedBonus(90000, 90000), R.CONFIG.speedBonus);
+  assert.strictEqual(R.speedBonus(15000, 30000), R.speedBonus(45000, 90000));
+  assert.strictEqual(R.speedBonus(-50, 30000), 0);
+});
+
 test('a match scores chips times mult, raised by upgrades', () => {
   const score = (u) => R.scoreSet(ladder, u);
   assert.deepStrictEqual([score({}).chips, score({}).mult, score({}).total], [15, 2, 30]);
