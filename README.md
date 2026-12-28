@@ -8,9 +8,22 @@ Open `index.html` in a browser. There is nothing to build or install.
 
 ## Hosting
 
-The game is static files, so any static host can serve it. `amplify.jsonc` sets it up for AWS Amplify: connect this repository in the Amplify console and every push to `main` deploys. The build copies the game's files into `dist`; new kinds of files (images, sounds) must be added to that copy command.
+The game is static files, so any static host can serve it. `amplify.jsonc` sets it up for AWS Amplify: connect this repository in the Amplify console and every push to `main` deploys. `build.sh` copies the game's files into `dist`; new kinds of files (images, sounds) must be added to it.
 
 Best scores and games in progress are saved in the browser, per web address.
+
+## Accounts and friends
+
+A player can make an account (username and password, no email), add friends by username and compare best solo scores for each setup. Pass-the-phone games are not counted. It runs on the app's Amplify backend: sign-in is set up in `amplify.jsonc`, and the tables and their access rules are in `migrations/`, which each deployment applies. A migration that has run can't be edited, so changes go in a new file.
+
+The backend has to be added to the Amplify app once:
+
+```
+aws amplifygen3 env edit --app set-roguelike --env preview --deploy-on-fork-pull-request disable
+aws amplifygen3 app edit --app set-roguelike --backend add
+```
+
+Until then the Friends tab is hidden. On the free plan Amplify pauses a backend nobody has used for 7 days; `aws amplifygen3 backend resume --app set-roguelike` wakes it. Scores are worked out on the phone, so someone determined could fake one. The database only limits them to a sensible range.
 
 ## Biscuit
 
@@ -26,6 +39,7 @@ Biscuit, a little robot pup, sets each floor's challenge and runs the shop. The 
 - Miss the clock and you lose a heart. Four misses and you are out.
 - The clock loses 3 seconds every 3 floors (never below 10, before upgrades).
 - A match scores chips × mult. Each card adds 5 chips plus bonuses. Each differing trait adds 1 mult, and combos add or multiply more.
+- Time bonus (optional): a match earns up to 20 extra points for the share of the clock left. It doesn't count toward a floor's minimum, and solo best scores are kept apart.
 - Shop: charms (pet gear that boosts colors, shapes, fills or combos, plus two new shapes and two tools) and spare hearts. A player holds three charms and can sell them for half.
 - In a group, a player far behind can buy a trick against the leader, and a distant last place gets +1 mult.
 - Highest score among the players still standing wins.
@@ -35,10 +49,11 @@ Biscuit, a little robot pup, sets each floor's challenge and runs the shop. The 
 
 - `rules.js`: cards, matching, dealing, scoring, shop. Tuning numbers are in `CONFIG` and `UPGRADES`.
 - `game.js`: screens and turn flow.
+- `online.js`, `friends.js`: accounts and the Friends tab.
 - `CONFIG.previewDuringHandoff`: set to `true` to let the next player study their board while taking the phone.
 
 ## Test
 
 ```
-node --test tests/rules.test.js
+node --test tests/*.test.js
 ```

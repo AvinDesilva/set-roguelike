@@ -5,12 +5,13 @@
   const { CONFIG } = R;
   const KEY = 'shape-triples-rogue-v1';
   const app = document.getElementById('app');
+  const { Online, Friends } = window;
   // Deep player tiles, one per seat.
   const SEATS = ['#f4a9bb', '#f5d584', '#9fe3bf', '#a9bdfa', '#d3b8f5'];
 
   let S = {
     names: ['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5'],
-    count: 2, mode: 'classic', secs: 90, floors: 12, g: null, settings: 2,
+    count: 2, mode: 'classic', secs: 90, floors: 12, speed: 0, g: null, settings: 2,
   };
   let view = 'menu'; // menu | pass | turn | shop | over
   let sel = [], hints = [], hinted = false, busy = false;
@@ -26,7 +27,7 @@
   const me = () => S.g.players[S.g.turn];
   const solo = () => S.g.players.length === 1;
   // Solo best scores are kept per setup, so short and long runs don't compete.
-  const bestKey = () => `${S.g.floors}-${S.g.mode}-${S.g.secs}`;
+  const bestKey = () => `${S.g.floors}-${S.g.mode}-${S.g.secs}${S.g.speed ? '-speed' : ''}`;
   const hearts = (n) => '♥'.repeat(n) + `<span class="lost">${'♥'.repeat(CONFIG.hearts - n)}</span>`;
   // The id of the boss gimmick on a floor, if it has one.
   const gimmick = (floor) => (R.isBoss(floor) ? S.g.bosses[R.actOf(floor) - 1] : null);
@@ -82,7 +83,9 @@
   function newGame() {
     ask = null;
     S.g = {
-      mode: S.mode, secs: S.secs, floors: S.floors, turn: 0, over: false,
+      mode: S.mode, secs: S.secs, floors: S.floors, speed: S.speed, turn: 0, over: false,
+      // Only a solo run counts for an account, and only the one signed in when it began.
+      account: S.count === 1 && Online.ready ? Online.user()?.id : null,
       bosses: R.rollBosses(S.floors),
       players: Array.from({ length: S.count }, (_, i) => ({
         name: nameOf(i), hearts: CONFIG.hearts, total: 0, wallet: 0, upgrades: {},
@@ -195,6 +198,10 @@
     clearInterval(ticker);
     busy = true;
     const p = me();
+    if (score && S.g.speed) {
+      const speed = R.speedBonus(due - Date.now(), fullTime());
+      score = { ...score, speed, total: score.total + speed };
+    }
     if (score) { p.total += score.total; p.wallet += score.total; }
     else p.hearts--;
     p.path[p.floor - 1] = score ? 'clear' : 'miss';
@@ -289,7 +296,7 @@
         await wait(beat);
         beat = Math.max(220, beat - 40);
       }
-      label.textContent = `${show(chips)} × ${show(mult)}`;
+      label.textContent = `${show(chips)} × ${show(mult)}${score.speed ? ` + ${score.speed} speed` : ''}`;
       panel.classList.add('slam');
       await wait(450);
       label.innerHTML = '<span class="won">+0</span>';
@@ -400,11 +407,27 @@
         g.record = g.players[0].total > before;
         g.best = Math.max(before, g.players[0].total);
         S.best = { ...S.best, [bestKey()]: g.best };
+        post(g);
       }
       return go('over');
     }
     g.turn = next;
     prepare();
+  }
+
+  // Sends a finished solo run to the player's account. It waits on the phone if it can't go yet.
+  function post(g) {
+    const user = g.account && Online.user();
+    if (!user || user.id !== g.account) return;
+    // The leaderboard has no board for time-bonus runs yet, so they stay off it.
+    if (g.speed) return;
+    g.saved = 'Saving to your account…';
+    const p = g.players[0];
+    Online.submit({ floors: g.floors, mode: g.mode, secs: g.secs, score: p.total, cleared: p.hearts > 0 })
+      .then((sent) => {
+        g.saved = sent ? `Saved for ${user.name}` : 'Not sent yet. It will go when you’re back online.';
+        if (S.g === g && view === 'over') go('over');
+      });
   }
 
   // The floors a player may move to: the next one, or the one after it to skip.
@@ -579,7 +602,7 @@
   function keeper(score) {
     const p = me();
     const result = score
-      ? `<b class="result">Match! +${score.total}${score.chips ? ` <small>(${score.chips} × ${+score.mult.toFixed(1)})</small>` : ''}</b>`
+      ? `<b class="result">Match! +${score.total}${score.chips ? ` <small>(${score.chips} × ${+score.mult.toFixed(1)}${score.speed ? ` + ${score.speed} speed` : ''})</small>` : ''}</b>`
       : `<b class="result fail">${p.hearts <= 0 ? 'Out of hearts' : 'Time’s up. You lose a heart.'}</b>`;
     const [mood, says] = S.g.last.bought ? [S.g.last.mood || 'happy', S.g.last.says || 'Sold! It suits you.']
       : p.hearts <= 0 ? ['smug', 'Come back for a rematch.']
@@ -597,6 +620,7 @@
     mode: { classic: 'Classic: all same or all different.', strict: 'All different? Picky. I respect it.' },
     secs: { 30: '30 seconds? Bold pup.', 60: 'A minute. Fair enough.', 90: '90 seconds. Time to overthink.' },
     floors: { 8: 'A quick walk, then.', 12: 'A proper walk. Good.', 16: 'The long walk. Bring snacks.' },
+    speed: { 0: 'No rush. Sniff it out.', 1: 'Faster paws, more points.' },
   };
 
   // ---------- charms ----------
@@ -607,7 +631,7 @@
   const stroke = (color, d, width = 3) =>
     `<path d="${d}" fill="none" stroke="var(--${color})" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const navy = (d, width) => stroke('bg', d, width);
-  const BONE = 'M11 15a5 5 0 1 1 5-6 5 5 0 0 1 1 7l8 8a5 5 0 0 1 7 1 5 5 0 1 1-6 5 5 5 0 1 1-5-6l-8-8a5 5 0 0 1-2-1z';
+  const BONE = 'M12 16H28C27 8 39 7 37.5 15.5Q36.5 18.5 34 20Q36.5 21.5 37.5 24.5C39 33 27 32 28 24H12C13 32 1 33 2.5 24.5Q3.5 21.5 6 20Q3.5 18.5 2.5 15.5C1 7 13 8 12 16Z';
   // A short mast with signal rings, broadcasting the shape it unlocks.
   const beacon = (shape) => fill('peri', 'M13 37l4-13h6l4 13z') + fill(shape.color, shape.d)
     + stroke('peri', 'M9 5q-5 8 0 16M31 5q5 8 0 16');
@@ -629,7 +653,7 @@
       + navy('M17 25q3 2 6 0', 1.8)),
     'shape-hexagon': icon(fill('gold', 'M13 3l9 5v10l-9 5-9-5V8zM29 10l8 5v9l-8 5-9-5v-9zM16 23l8 5v7l-8 4-8-4v-7z')
       + navy('M13 3l9 5v10l-9 5-9-5V8zM29 10l8 5v9l-8 5-9-5v-9z', 2)),
-    'fill-solid': icon(fill('blue', BONE) + stroke('ink', 'M16 15l8 8', 2)),
+    'fill-solid': icon(fill('blue', BONE) + stroke('ink', 'M14 18.5h12', 2)),
     'fill-striped': icon(dot(18, 18, 'blue', 15) + navy('M8 8q10 8 9 26M17 4q10 9 10 27M25 6q7 8 7 19', 2.5)
       + stroke('blue', 'M28 29q2 9 10 6', 2.5)),
     'fill-outlined': icon('<circle cx="18" cy="22" r="13" fill="none" stroke="var(--blue)" stroke-width="3.5"/>'
@@ -761,6 +785,7 @@
       <fieldset><legend>Matching rule</legend>${seg('mode', [['classic', 'Classic'], ['strict', 'All different']])}</fieldset>
       <fieldset><legend>Seconds per turn</legend>${seg('secs', [[30, '30'], [60, '60'], [90, '90']])}</fieldset>
       <fieldset><legend>Run length</legend>${seg('floors', [[8, '8 floors'], [12, '12 floors'], [16, '16 floors']])}</fieldset>
+      <fieldset><legend>Time bonus</legend>${seg('speed', [[0, 'Off'], [1, 'On']])}</fieldset>
       <div class="go">
         ${going ? '<button class="primary" data-act="resume">Resume game</button>' : ''}
         <button class="${going ? '' : 'primary'}" data-act="start">${g ? 'New game' : 'Deal the cards'}</button>
@@ -772,6 +797,7 @@
         <li>Biscuit, the robot dog, sets each floor’s challenge and runs your shop.</li>
         <li>Find one match on your own board before time runs out, or lose one of ${CONFIG.hearts} hearts.</li>
         <li>A match scores chips × mult. Cards add chips, and each differing trait adds mult.</li>
+        <li>With the time bonus on, a match earns up to ${CONFIG.speedBonus} extra points for the time left.</li>
         <li>Spend points on up to ${CONFIG.charmSlots} charms. Tap one in the shop to sell it for half. Spending never lowers your score.</li>
         <li>Trailing in a group? Biscuit sells tricks to use on the leader, and far-behind last place gets +${CONFIG.underdogMult} mult.</li>
         <li>The clock shrinks, and from floor ${CONFIG.floorsPerAct} a match must be worth a minimum.</li>
@@ -809,13 +835,14 @@
 
   const screens = {
     menu() {
-      const tabs = `<div class="tabs">${[['setup', 'New game'], ['info', 'How to play']].map(([v, label]) =>
+      const pages = [['setup', 'New game'], ...(Friends.ready ? [['friends', 'Friends']] : []), ['info', 'How to play']];
+      const tabs = `<div class="tabs">${pages.map(([v, label]) =>
         `<button data-act="tab" data-v="${v}" aria-pressed="${tab === v}">${label}</button>`).join('')}</div>`;
       return `<section class="menu">
         <header class="title"><h1>Terino</h1>${Dog(quip ? 'happy' : 'smug', true)}
-          <div class="bubble" role="status">${tab === 'info' ? 'Read up. I won’t go easy.' : quip || 'Who’s brave enough to climb?'}</div></header>
+          <div class="bubble" role="status">${tab === 'info' ? 'Read up. I won’t go easy.' : tab === 'friends' ? Friends.quip() : quip || 'Who’s brave enough to climb?'}</div></header>
         ${tabs}
-        ${tab === 'info' ? info() : setup()}
+        ${tab === 'info' ? info() : tab === 'friends' ? Friends.html() : setup()}
       </section>`;
     },
 
@@ -906,6 +933,7 @@
           <h1>${p.hearts > 0 ? 'Run cleared!' : `Fell on floor ${p.floor}`}</h1>
           <div class="big">${p.total}</div>
           <p class="muted">${S.g.record ? 'New best for this setup' : `Best for this setup: ${S.g.best}`}</p>
+          ${S.g.saved ? `<p class="muted" role="status">${esc(S.g.saved)}</p>` : ''}
           ${charms(p)}
           <button class="primary" data-act="menu">Play again</button>
         </section>`;
@@ -943,7 +971,12 @@
 
   const actions = {
     charm: showTip,
-    tab(el) { tab = el.dataset.v; render(); },
+    tab(el) {
+      tab = el.dataset.v;
+      if (tab === 'friends') Friends.open(S, () => { if (view === 'menu' && tab === 'friends') render(); });
+      render();
+    },
+    ...Friends.actions,
     opt(el) {
       const { key, v } = el.dataset;
       S[key] = key === 'mode' ? v : +v;
@@ -982,10 +1015,14 @@
     if (el && !el.disabled) actions[el.dataset.act](el);
   });
   app.addEventListener('input', (e) => {
+    Friends.input(e.target);
     if (e.target.dataset.name === undefined) return;
     S.names[+e.target.dataset.name] = e.target.value.trim();
     save();
   });
+  app.addEventListener('change', (e) => Friends.change(e.target));
+  app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.field) Friends.enter(e.target); });
+  window.addEventListener('online', () => Online.ready && Online.flush());
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
   function boot(data) {
@@ -1009,6 +1046,8 @@
     if (g && !g.bosses) g.bosses = R.rollBosses(g.floors);
     view = 'menu';
     render();
+    // Sends any run that finished without a signal.
+    if (Online.ready) Online.flush();
   }
   const hot = window.claude?.hot;
   hot?.snapshot?.(() => S);
