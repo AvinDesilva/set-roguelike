@@ -214,6 +214,8 @@
     const el = e.target.closest?.('[data-act], button');
     if (!el || el.disabled || el.querySelector('input:disabled')) return;
     last = [outline(el)];
+    // A picked card leans toward the side it was pressed on.
+    if (el.classList.contains('card') && e.clientX) el.style.setProperty('--side', e.clientX < last[0].left + last[0].width / 2 ? 1 : -1);
     burst(ACTS[el.dataset.act] || (el.matches('.primary') ? 3 : 1), tint(el));
   }
   // The water moves as the pad goes down, not when it is let go.

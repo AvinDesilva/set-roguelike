@@ -144,10 +144,10 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
   background: var(--surface);
 }
 .card .glyph { width: 37%; height: 42%; }
-.card.sel { border-color: var(--ink); background: var(--surface-2); transform: scale(0.96); }
+.card.sel { border-color: var(--ink); background: var(--surface-2); }
 .card.hint { border: 3px dashed var(--ink); }
 .card.good { border-color: #7be0a4; box-shadow: 0 0 0 3px #7be0a4; }
-.card.bad { border-color: var(--red); animation: shake 0.35s; }
+.card.bad { border-color: var(--red); }
 .glyph { overflow: visible; fill: none; stroke: currentColor; stroke-width: 9; stroke-linejoin: round; }
 .glyph.red { color: var(--red); }
 .glyph.blue { color: var(--blue); }
@@ -211,7 +211,6 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
 }
 #toast.bad { background: var(--red); font-size: 18px; }
 
-@keyframes shake { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
 @media (orientation: landscape) and (max-height: 520px) {
   #app[data-screen="turn"] { max-width: none; }
   .play { min-height: 0; display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) 190px; }
@@ -336,7 +335,6 @@ section > * { flex-shrink: 0; }
 .totalbox { background: var(--gold); }
 .tally-total { font-size: 16px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .card { position: relative; }
-.card.bump { animation: twitch 0.36s ease; }
 .tally-sum .term.bump, .tally-label.bump, .tally-total.bump { animation: thump 0.32s ease; }
 .tally.slam { animation: slam 0.45s ease; border-color: var(--gold); }
 .pop { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); z-index: 2; background: var(--blue); color: var(--bg); border-radius: 10px; padding: 0 9px; font-size: 18px; font-weight: 600; pointer-events: none; animation: popup 0.7s ease forwards; }
@@ -368,13 +366,11 @@ section > * { flex-shrink: 0; }
 .card { cursor: pointer; border-style: solid; border-width: 3px; }
 .card input { position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); margin: 0; opacity: 0; cursor: pointer; touch-action: manipulation; }
 .card:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
-.card.sel { animation: jiggle 0.28s ease; }
 
 /* Dealing in */
 .enter > :not(.board):not(.items):not(.map):not(.ranks) { animation: deal 0.42s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; animation-delay: calc(var(--i, 0) * 45ms - var(--t, 0ms)); }
 .enter .board .card, .enter .items .item, .enter .map .node, .enter .names input, .enter .example .card, .enter .ranks li, .enter .menu li, .enter .charm { animation: deal 0.38s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; animation-delay: calc(var(--i, 0) * 35ms - var(--t, 0ms)); }
 @keyframes deal { from { opacity: 0; transform: translateY(18px) scale(0.7) rotate(-5deg); } }
-@keyframes jiggle { 25% { transform: scale(0.96) rotate(-4deg); } 55% { transform: scale(0.96) rotate(3deg); } 80% { transform: scale(0.96) rotate(-1deg); } }
 @media (prefers-reduced-motion: reduce) { .enter *, .enter > * { animation: none !important; } }
 
 /* Biscuit */

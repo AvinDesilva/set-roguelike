@@ -4,6 +4,7 @@
 :root {
   --side-lit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%237d8be6' d='M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1z'/%3E%3C/svg%3E");
   --side-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%230b1030' d='M0 0h1v1h-1zM2 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1z'/%3E%3C/svg%3E");
+  --foil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='4' shape-rendering='crispEdges'%3E%3Cpath d='M4 0h1v1h-1zM6 0h1v1h-1zM8 0h1v1h-1zM10 0h1v1h-1zM12 0h1v1h-1zM13 0h1v1h-1zM14 0h1v1h-1zM15 0h1v1h-1zM16 0h1v1h-1zM17 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM20 0h1v1h-1zM21 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM25 0h1v1h-1zM26 0h1v1h-1zM28 0h1v1h-1zM29 0h1v1h-1zM30 0h1v1h-1zM32 0h1v1h-1zM34 0h1v1h-1zM36 0h1v1h-1zM9 1h1v1h-1zM11 1h1v1h-1zM13 1h1v1h-1zM15 1h1v1h-1zM17 1h1v1h-1zM19 1h1v1h-1zM20 1h1v1h-1zM21 1h1v1h-1zM23 1h1v1h-1zM25 1h1v1h-1zM27 1h1v1h-1zM29 1h1v1h-1zM31 1h1v1h-1zM33 1h1v1h-1zM2 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM14 2h1v1h-1zM15 2h1v1h-1zM16 2h1v1h-1zM17 2h1v1h-1zM18 2h1v1h-1zM19 2h1v1h-1zM20 2h1v1h-1zM21 2h1v1h-1zM22 2h1v1h-1zM23 2h1v1h-1zM24 2h1v1h-1zM26 2h1v1h-1zM27 2h1v1h-1zM28 2h1v1h-1zM30 2h1v1h-1zM32 2h1v1h-1zM34 2h1v1h-1zM7 3h1v1h-1zM9 3h1v1h-1zM11 3h1v1h-1zM13 3h1v1h-1zM15 3h1v1h-1zM17 3h1v1h-1zM19 3h1v1h-1zM21 3h1v1h-1zM23 3h1v1h-1zM25 3h1v1h-1zM27 3h1v1h-1zM29 3h1v1h-1zM31 3h1v1h-1z'/%3E%3C/svg%3E");
   --falloff: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%2336429a' d='M2 2h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM1 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1z'/%3E%3C/svg%3E");
 }
 /* Jersey: chunky pixel letters with digits that can't be mistaken for each other. The coarser cut
@@ -85,6 +86,62 @@ section::-webkit-scrollbar { display: none; }
 /* One-line scores leave the board more height, while names still fit beside them. */
 @media (orientation: portrait) {
   .play .scores:not(:has(:nth-child(4))) > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 3px 12px; }
+}
+
+/* Picked and scoring cards turn slowly in space like a foil card in the hand: the face tilts, its
+   side wall and shapes slide against it, and a dithered rainbow crosses behind the shapes. The
+   lean starts toward the side that was pressed (--side, set in fx.js). */
+#app .card:is(.sel, .good) { animation: lean 0.32s ease-out, sway 3.6s ease-in-out 0.32s infinite; }
+#app .card.good.bump { animation: lean 0.32s ease-out, sway 3.6s ease-in-out 0.32s infinite, swell 0.34s ease; }
+#app .card.bad { animation: recoil 0.65s ease-out; }
+#app .card:is(.sel, .good)::before { animation: wall 3.6s ease-in-out 0.32s infinite; }
+.card:is(.sel, .good) .pips { animation: float 3.6s ease-in-out 0.32s infinite; }
+.card:is(.sel, .good) .pips::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 17px;
+  background: linear-gradient(100deg, #ff8fb1, #ffd36e, #8ff0b0, #7fd4ff, #b79bff);
+  opacity: 0.5;
+  -webkit-mask: var(--foil) 0 0 / 80px 8px repeat-y;
+  mask: var(--foil) 0 0 / 80px 8px repeat-y;
+  animation: foil 3.6s ease-in-out 0.32s infinite backwards;
+}
+@keyframes lean {
+  to { transform: perspective(420px) rotateX(5deg) rotateY(calc(var(--side, 1) * -17deg)); }
+}
+@keyframes sway {
+  0%, 100% { transform: perspective(420px) rotateX(5deg) rotateY(calc(var(--side, 1) * -17deg)); }
+  25% { transform: perspective(420px) rotateX(-9deg) rotateY(0deg); }
+  50% { transform: perspective(420px) rotateX(4deg) rotateY(calc(var(--side, 1) * 17deg)); }
+  75% { transform: perspective(420px) rotateX(10deg) rotateY(0deg); }
+}
+@keyframes wall {
+  0%, 100% { translate: calc(var(--side, 1) * 4px) 0; }
+  50% { translate: calc(var(--side, 1) * -4px) 0; }
+}
+@keyframes float {
+  0%, 100% { translate: calc(var(--side, 1) * -4px) 0; }
+  25% { translate: 0 -2px; }
+  50% { translate: calc(var(--side, 1) * 4px) 0; }
+  75% { translate: 0 2px; }
+}
+/* Moves in whole tiles of the dither, so the pixels stay on their grid. */
+@keyframes foil {
+  0%, 100% { mask-position: -56px 0; -webkit-mask-position: -56px 0; animation-timing-function: steps(18); }
+  50% { mask-position: 88px 0; -webkit-mask-position: 88px 0; animation-timing-function: steps(18); }
+}
+/* A wrong pick turns away once and settles. */
+@keyframes recoil {
+  0% { transform: var(--from, none); }
+  25% { transform: perspective(420px) rotateX(-6deg) rotateY(28deg); }
+  60% { transform: perspective(420px) rotateX(3deg) rotateY(-14deg); }
+  to { transform: perspective(420px) rotateX(0deg) rotateY(0deg); }
+}
+@keyframes swell { 40% { scale: 1.1; } }
+@media (prefers-reduced-motion: reduce) {
+  #app .card::before { animation: none; }
+  .card .pips::before { display: none; }
 }
 
 /* Pushed in while held. */

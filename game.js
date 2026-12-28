@@ -85,9 +85,13 @@
     app.querySelectorAll('.board .card').forEach((el) => {
       const i = +el.dataset.i;
       const on = sel.includes(i);
+      const tilt = el.matches('.sel, .good') ? getComputedStyle(el).transform : 'none';
       el.classList.remove('sel', 'good', 'bad', 'hint');
       if (on) el.classList.add(picked);
       else if (hints.includes(i)) el.classList.add('hint');
+      // A card that stops swaying settles from wherever it was, rather than snapping flat.
+      el.style.setProperty('--from', tilt);
+      if (!on && tilt !== 'none') el.animate([{ transform: tilt }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
       const input = el.querySelector('input');
       if (input) input.checked = on;
     });
@@ -309,7 +313,7 @@
     return { cards, panel: win.querySelector('.tally'), others: win.querySelector('.others') };
   }
 
-  // Plays a match like a slot machine: cards twitch as they add chips, traits and
+  // Plays a match like a slot machine: cards swell as they add chips, traits and
   // combos pump the mult, then the two multiply into the player's total.
   // The clock is already stopped. Tapping hurries it along.
   function showScore(score, spare, done) {
@@ -1308,7 +1312,7 @@
     [...section.children].forEach((el, i) => el.style.setProperty('--i', i));
     section.querySelectorAll(DEALT).forEach((el, i) => el.style.setProperty('--i', i));
     clearTimeout(settle);
-    // Drop the class once dealt, so it cannot override the scoring twitches.
+    // Drop the class once dealt, so it cannot override the cards' own motion.
     settle = setTimeout(() => section.classList.remove('enter'), ENTRANCE - (carryOn ? since : 0));
   }
 
