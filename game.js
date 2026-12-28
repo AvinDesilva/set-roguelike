@@ -605,7 +605,7 @@
   const stroke = (color, d, width = 3) =>
     `<path d="${d}" fill="none" stroke="var(--${color})" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const navy = (d, width) => stroke('bg', d, width);
-  const BONE = 'M11 15a5 5 0 1 1 5-6 5 5 0 0 1 1 7l8 8a5 5 0 0 1 7 1 5 5 0 1 1-6 5 5 5 0 1 1-5-6l-8-8a5 5 0 0 1-2-1z';
+  const BONE = 'M12 16H28C27 8 39 7 37.5 15.5Q36.5 18.5 34 20Q36.5 21.5 37.5 24.5C39 33 27 32 28 24H12C13 32 1 33 2.5 24.5Q3.5 21.5 6 20Q3.5 18.5 2.5 15.5C1 7 13 8 12 16Z';
   // A short mast with signal rings, broadcasting the shape it unlocks.
   const beacon = (shape) => fill('peri', 'M13 37l4-13h6l4 13z') + fill(shape.color, shape.d)
     + stroke('peri', 'M9 5q-5 8 0 16M31 5q5 8 0 16');
@@ -627,7 +627,7 @@
       + navy('M17 25q3 2 6 0', 1.8)),
     'shape-hexagon': icon(fill('gold', 'M13 3l9 5v10l-9 5-9-5V8zM29 10l8 5v9l-8 5-9-5v-9zM16 23l8 5v7l-8 4-8-4v-7z')
       + navy('M13 3l9 5v10l-9 5-9-5V8zM29 10l8 5v9l-8 5-9-5v-9z', 2)),
-    'fill-solid': icon(fill('blue', BONE) + stroke('ink', 'M16 15l8 8', 2)),
+    'fill-solid': icon(fill('blue', BONE) + stroke('ink', 'M14 18.5h12', 2)),
     'fill-striped': icon(dot(18, 18, 'blue', 15) + navy('M8 8q10 8 9 26M17 4q10 9 10 27M25 6q7 8 7 19', 2.5)
       + stroke('blue', 'M28 29q2 9 10 6', 2.5)),
     'fill-outlined': icon('<circle cx="18" cy="22" r="13" fill="none" stroke="var(--blue)" stroke-width="3.5"/>'
