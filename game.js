@@ -771,7 +771,8 @@
     tip.dataset.key = key;
     tip.setAttribute('role', 'status');
     tip.innerHTML = `<b>${esc(u.name)}${level > 1 ? ` <em>level ${level}</em>` : ''}</b><span>${jammed ? 'Power cut. It does nothing this turn.' : off ? 'Chewed. It does nothing this turn.' : esc(u.text)}</span>`;
-    app.querySelector('section').appendChild(tip);
+    // Inside an open dialog, so screen readers can reach it.
+    (el.closest('.sheet > div') || app.querySelector('section')).appendChild(tip);
     const row = el.closest('.charms').getBoundingClientRect();
     tip.style.top = Math.max(8, row.top - tip.offsetHeight - 6) + 'px';
     tipTimer = setTimeout(closeTip, 5000);

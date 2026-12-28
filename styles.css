@@ -474,10 +474,10 @@ section > * { flex-shrink: 0; }
 .pass .sheet button[data-act="close"] { border: 0; background: var(--surface-2); }
 .pass .sheet button.charm { background: none; }
 
-/* A boss, a trick and the underdog bonus at once have to fit a short phone. */
+/* Two notes, or a boss rule and a note, have to fit a short phone. */
 @media (max-height: 700px) and (orientation: portrait) {
-  .pass:has(.note ~ .note) { gap: 4px; }
-  .pass:has(.note ~ .note) .dog-full { width: 58px; }
-  .pass:has(.note ~ .note) .note { font-size: 12px; line-height: 1.2; padding: 2px 10px; }
-  .pass:has(.note ~ .note) .note b { display: inline; margin-right: 6px; font-size: 13px; }
+  .pass:is(:has(.note ~ .note), :has(.rule):has(.note)) { gap: 4px; }
+  .pass:is(:has(.note ~ .note), :has(.rule):has(.note)) .dog-full { width: 58px; }
+  .pass:is(:has(.note ~ .note), :has(.rule):has(.note)) .note { font-size: 12px; line-height: 1.2; padding: 2px 10px; }
+  .pass:is(:has(.note ~ .note), :has(.rule):has(.note)) .note b { display: inline; margin-right: 6px; font-size: 13px; }
 }
