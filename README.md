@@ -16,14 +16,7 @@ Best scores and games in progress are saved in the browser, per web address.
 
 A player can make an account (username and password, no email), add friends by username and compare best solo scores for each setup. Pass-the-phone games are not counted. It runs on the app's Amplify backend: sign-in is set up in `amplify.jsonc`, and the tables and their access rules are in `migrations/`, which each deployment applies. A migration that has run can't be edited, so changes go in a new file.
 
-The backend has to be added to the Amplify app once:
-
-```
-aws amplifygen3 env edit --app set-roguelike --env preview --deploy-on-fork-pull-request disable
-aws amplifygen3 app edit --app set-roguelike --backend add
-```
-
-Until then the Friends tab is hidden. On the free plan Amplify pauses a backend nobody has used for 7 days; `aws amplifygen3 backend resume --app set-roguelike` wakes it. Scores are worked out on the phone, so someone determined could fake one. The database only limits them to a sensible range.
+The backend was added to the Amplify app on 2026-12-27. A git push deploys to it but never creates one, so a new copy of the app needs `aws amplifygen3 app edit --app <name> --backend add` first. The Friends tab is hidden in any build without a backend. On the free plan Amplify pauses a backend nobody has used for 7 days; `aws amplifygen3 backend resume --app set-roguelike` wakes it. Scores are worked out on the phone, so someone determined could fake one. The database only limits them to a sensible range.
 
 ## Biscuit
 
