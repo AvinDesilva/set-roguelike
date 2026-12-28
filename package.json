@@ -2,5 +2,5 @@
   "name": "terino",
   "private": true,
   "scripts": { "test": "node --test tests/*.test.js" },
-  "dependencies": { "@aws-amplifygen3/backend-client-js": "1.0.0" }
+  "dependencies": { "@aws-amplifygen3/backend-client-js": "1.0.0", "qrcode-generator": "2.0.4" }
 }

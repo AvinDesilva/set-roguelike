@@ -1,6 +1,6 @@
 # Terino
 
-A roguelike card-matching game to play solo or pass around among up to five players. Each player gets a fresh, timed board, finds one match, and spends the points in their own shop.
+A roguelike card-matching game to play solo, or with up to five players who pass one phone around or each use their own. Each player gets a fresh, timed board, finds one match, and spends the points in their own shop.
 
 ## Play
 
@@ -11,6 +11,10 @@ Open `index.html` in a browser. There is nothing to build or install.
 The game is static files, so any static host can serve it. `amplify.jsonc` sets it up for AWS Amplify: connect this repository in the Amplify console and every push to `main` deploys. `build.sh` copies the game's files into `dist`; new kinds of files (images, sounds) must be added to it.
 
 Best scores and games in progress are saved in the browser, per web address.
+
+## Separate phones
+
+"Invite friends" shows a QR code and a link. Up to five players join with just a name, and the host starts. Everyone climbs at once at their own pace, each phone working out its own turns and telling the others where it stands every two seconds (`rooms.js` and the `terino_room_*` functions). Tricks land on the target's next turn, and catch-up compares players after the same number of turns. A player who finishes first watches the rest, and can end the wait for a phone that has been silent for two minutes. Nobody can join once a game has started, and a game idle for three hours is gone. It needs the backend, so the button is hidden without one.
 
 ## Accounts and friends
 
@@ -24,7 +28,7 @@ Biscuit, a little robot pup, sets each floor's challenge and runs the shop. The 
 
 ## Rules
 
-- A run lasts 8, 12 or 16 floors. Players take turns, each climbing their own map.
+- A run lasts 8, 12 or 16 floors. Players sharing a phone take turns, each climbing their own map.
 - Floors come in acts of four, and the fourth is a boss floor.
 - What a match must be worth to count, by act (normal floors / boss): any / 30, then 30 / 45, then 45 / 60. A fourth act stays at 45 / 60. Upgrades count toward it.
 - Once per act you can skip a floor from the shop: no risk, but no points or shop either. Boss floors can't be skipped.
@@ -43,6 +47,7 @@ Biscuit, a little robot pup, sets each floor's challenge and runs the shop. The 
 - `rules.js`: cards, matching, dealing, scoring, shop. Tuning numbers are in `CONFIG` and `UPGRADES`.
 - `game.js`: screens and turn flow.
 - `online.js`, `friends.js`: accounts and the Friends tab.
+- `rooms.js`: group games on separate phones.
 - `CONFIG.previewDuringHandoff`: set to `true` to let the next player study their board while taking the phone.
 
 ## Test

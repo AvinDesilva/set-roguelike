@@ -5,7 +5,7 @@
   const { CONFIG } = R;
   const KEY = 'shape-triples-rogue-v1';
   const app = document.getElementById('app');
-  const { Online, Friends } = window;
+  const { Online, Friends, Rooms } = window;
   // Deep player tiles, one per seat.
   const SEATS = ['#f4a9bb', '#f5d584', '#9fe3bf', '#a9bdfa', '#d3b8f5'];
 
@@ -13,7 +13,9 @@
     names: ['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5'],
     count: 2, mode: 'classic', secs: 90, floors: 12, speed: 0, g: null, settings: 2,
   };
-  let view = 'menu'; // menu | pass | turn | shop | over
+  let view = 'menu'; // menu | join | lobby | pass | turn | shop | over
+  let invite = null; // the game an invite link points to, while the name is being typed
+  let entering = false, leaving = false;
   let sel = [], hints = [], hinted = false, busy = false;
   let tab = 'setup'; // setup | info, on the menu
   let quip = ''; // Biscuit's reaction to the last setup choice
@@ -26,6 +28,13 @@
   const nameOf = (i) => S.names[i] || 'Player ' + (i + 1);
   const me = () => S.g.players[S.g.turn];
   const solo = () => S.g.players.length === 1;
+  // A group game on separate phones. `S.g.turn` is then always this phone's player.
+  const apart = () => !!S.g?.room;
+  // Who catch-up is judged against (see Rooms.sameTurns).
+  const rivalry = () => (apart() ? Rooms.sameTurns(S.g.players, S.g.turn) : S.g.players);
+  const freshPlayer = () => ({
+    hearts: CONFIG.hearts, total: 0, wallet: 0, upgrades: {}, floor: 1, path: [], done: false, hist: [],
+  });
   // Solo best scores are kept per setup, so short and long runs don't compete.
   const bestKey = () => `${S.g.floors}-${S.g.mode}-${S.g.secs}${S.g.speed ? '-speed' : ''}`;
   const hearts = (n) => '♥'.repeat(n) + `<span class="lost">${'♥'.repeat(CONFIG.hearts - n)}</span>`;
@@ -81,16 +90,14 @@
 
   // ---------- flow ----------
   function newGame() {
+    if (apart()) dropRoom();
     ask = null;
     S.g = {
       mode: S.mode, secs: S.secs, floors: S.floors, speed: S.speed, turn: 0, over: false,
       // Only a solo run counts for an account, and only the one signed in when it began.
       account: S.count === 1 && Online.ready ? Online.user()?.id : null,
       bosses: R.rollBosses(S.floors),
-      players: Array.from({ length: S.count }, (_, i) => ({
-        name: nameOf(i), hearts: CONFIG.hearts, total: 0, wallet: 0, upgrades: {},
-        floor: 1, path: [], done: false,
-      })),
+      players: Array.from({ length: S.count }, (_, i) => ({ name: nameOf(i), ...freshPlayer() })),
     };
     prepare();
   }
@@ -101,11 +108,17 @@
     const p = me();
     g.phase = 'pass';
     // A trick sent by another player lands now.
-    const hex = p.hex || null;
+    let hex = p.hex || null;
     delete p.hex;
+    // On separate phones it waits on the server until the next turn is dealt.
+    if (apart() && g.pending && g.pending.n !== g.applied) {
+      const from = g.players.findIndex((o) => o.seat === g.pending.from);
+      if (from >= 0 && R.TRICKS[g.pending.id]) hex = { id: g.pending.id, from };
+      g.applied = g.took = g.pending.n;
+    }
     const chewed = hex?.id === 'chew' ? R.chewPick(p.upgrades) : null;
     const ups = R.activeUpgrades(upsOn(p.floor), chewed);
-    const underdog = R.isUnderdog(g.players, g.turn);
+    const underdog = R.isUnderdog(rivalry(), g.turn);
     const counts = (cards) => R.scoreSet(cards, ups, underdog).total >= R.minimumFor(p.floor);
     const board = R.dealBoard(R.shapesFor(p.upgrades), g.mode, Math.random, counts,
       gimmick(p.floor) === 'fetch' ? 2 : 1);
@@ -206,16 +219,18 @@
     if (score) { p.total += score.total; p.wallet += score.total; }
     else p.hearts--;
     p.path[p.floor - 1] = score ? 'clear' : 'miss';
+    p.hist?.push(p.total);
     p.done = p.floor >= S.g.floors;
     S.g.phase = 'shop';
     S.g.last = { score };
     S.g.shop = {
       offers: R.rollShop(p, S.g.mode), rerollCost: 20, next: p.floor + 1,
-      trick: R.rollTrick(S.g.players, S.g.turn, Math.random, (o) => gimmick(o.floor) === 'jam'),
+      trick: R.rollTrick(rivalry(), S.g.turn, Math.random, (o) => gimmick(o.floor) === 'jam'),
     };
     ask = null;
     // The score is saved before the show starts, so the animation is only for watching.
     save();
+    if (apart()) sync();
     const done = () => { busy = false; sel = []; hints = []; go('shop'); };
     if (score) return showScore(score, spare, done);
     toast('Time’s up', 1100, true);
@@ -471,6 +486,16 @@
       if (g.shop.next > next && R.canSkip(next, p.path)) p.path[next++ - 1] = 'skip';
       p.floor = next;
     }
+    if (apart()) {
+      // Nobody takes a turn from anybody: carry on, or wait for the others to finish.
+      if (!Rooms.isOver(g.players) && Rooms.climbing(p)) prepare();
+      else {
+        g.over = Rooms.isOver(g.players);
+        g.phase = 'over';
+        go('over');
+      }
+      return sync();
+    }
     const alive = g.players.filter((x) => x.hearts > 0).length;
     // A group game stops at one survivor; a solo run stops when the hearts are gone.
     const count = g.players.length;
@@ -633,14 +658,177 @@
     said('A fair trade. Mostly for me.');
   }
 
-  function trick() {
+  async function trick() {
     const p = me();
     const t = S.g.shop.trick;
     if (!t || p.wallet < t.price || S.g.players[t.target].hex) return;
+    if (apart()) return trickAway(p, t);
     p.wallet -= t.price;
     S.g.players[t.target].hex = { id: t.id, from: S.g.turn };
     S.g.shop.trick = null;
     said(`Sent. ${esc(S.g.players[t.target].name)} won’t like that.`);
+  }
+
+  // The same, for a player on another phone. The points come back if it can't be sent.
+  async function trickAway(p, t) {
+    const g = S.g;
+    const target = g.players[t.target];
+    p.wallet -= t.price;
+    g.shop.trick = null;
+    said(`Sent. ${esc(target.name)} won’t like that.`);
+    let sent = false;
+    try { sent = await Rooms.trick(g.room, target.seat, t.id); } catch (e) { /* refunded below */ }
+    if (sent || S.g !== g) return;
+    p.wallet += t.price;
+    save();
+    if (view === 'shop') render(true);
+    toast('That trick didn’t get through. Points returned.', 2200, true);
+  }
+
+  // ---------- separate phones ----------
+  const inviteLink = () => Rooms.linkFor(location.origin + location.pathname, S.g.room.code);
+
+  // Asks what to call this player, to start a new game or to join the one in a link.
+  function askName(code) {
+    invite = code;
+    go('join');
+    document.getElementById('guest')?.focus();
+  }
+
+  async function enterRoom() {
+    if (entering) return;
+    const name = (S.guest || '').trim();
+    if (!name) {
+      document.getElementById('guest')?.focus();
+      return toast('Type your name first.', 1500, true);
+    }
+    entering = true;
+    const code = invite;
+    const setup = { mode: S.mode, secs: S.secs, floors: S.floors, speed: S.speed, bosses: R.rollBosses(S.floors) };
+    try {
+      const room = code ? await Rooms.join(code, name) : await Rooms.create(name, setup);
+      if (apart()) dropRoom();
+      // A pass-the-phone or solo game in progress waits until this one is left.
+      S.local = S.g;
+      S.g = { room, ...setup, turn: 0, over: false, started: false, phase: 'lobby', players: [] };
+      invite = null;
+      go('lobby');
+      sync();
+    } catch (e) {
+      toast(e.message, 2600, true);
+    }
+    entering = false;
+  }
+
+  // Lets go of the game on other phones and brings back whatever was on this one.
+  function dropRoom() {
+    const g = S.g;
+    // Someone who has finished keeps their place in the results.
+    if (!g.started || (!g.over && Rooms.climbing(me()))) Rooms.leave(g.room).catch(() => {});
+    S.g = S.local || null;
+    delete S.local;
+    leaving = false;
+    ask = null;
+  }
+
+  function leave() {
+    clearInterval(ticker);
+    if (apart()) dropRoom();
+    invite = null;
+    tab = 'setup';
+    go('menu');
+  }
+
+  const signature = () => JSON.stringify([S.g.started, S.g.over,
+    S.g.players.map((p) => [p.name, p.total, p.hearts, p.floor, p.done, p.gone, p.upgrades, p.idle > 120])]);
+
+  // Tells the server where this player stands and hears where the others do.
+  let syncing = false;
+  let again = false;
+  async function sync() {
+    if (!apart() || document.hidden) return;
+    const g = S.g;
+    // Nothing left to hear once the results are final.
+    if (g.over && !g.players.some(Rooms.climbing)) return;
+    if (syncing) return (again = true);
+    syncing = true;
+    again = false;
+    try {
+      const res = await Promise.race([
+        Rooms.sync(g.room, g.started ? Rooms.stateOf(g.players[g.turn]) : null, g.took ?? null),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000)),
+      ]);
+      g.lost = 0;
+      if (S.g === g) heard(res);
+    } catch (e) {
+      if (S.g === g && !g.over) {
+        if (e.message === 'That game has ended.') {
+          toast(e.message, 2600, true);
+          leave();
+        } else if (++g.lost === 3) toast('Lost the connection. Still trying.', 2600, true);
+      }
+    }
+    syncing = false;
+    if (again) sync();
+  }
+
+  function heard(res) {
+    const g = S.g;
+    const before = signature();
+    if (!g.started) {
+      Object.assign(g, Rooms.cleanSetup(res.setup));
+      g.players = res.players.map((p) => ({ seat: p.seat, name: String(p.name) }));
+      g.room.host = res.players[0].seat === g.room.seat;
+      if (res.started) {
+        g.started = true;
+        g.turn = g.players.findIndex((p) => p.seat === g.room.seat);
+        g.players = g.players.map((p) => ({ ...p, ...freshPlayer(), gone: false }));
+        prepare();
+        return;
+      }
+    } else {
+      g.players = Rooms.merge(g.players, res.players, g.room.seat, freshPlayer);
+      g.pending = res.hex;
+      if (g.took && res.hex?.n !== g.took) delete g.took;
+      if (me().gone) {
+        toast('The others finished without you.', 2600, true);
+        return leave();
+      }
+      // Between turns is when a game that has been decided ends.
+      if (!g.over && Rooms.isOver(g.players) && (view === 'pass' || (view === 'over'))) {
+        g.over = true;
+        g.phase = 'over';
+        return go('over');
+      }
+    }
+    save();
+    if (signature() === before || busy) return;
+    if (view === 'turn') {
+      app.querySelectorAll('.scores > div').forEach((el, i) => {
+        el.querySelector('b').textContent = g.players[i].total;
+        el.classList.toggle('out', !g.players[i].hearts);
+      });
+    } else if (['lobby', 'pass', 'shop', 'over'].includes(view) && !ask && !app.querySelector('.tip')) render(true);
+  }
+
+  async function share() {
+    const url = inviteLink();
+    try {
+      if (navigator.share) return await navigator.share({ title: 'Terino', text: 'Play Terino with me', url });
+      await navigator.clipboard.writeText(url);
+      toast('Link copied.', 1500);
+    } catch (e) {
+      if (e.name !== 'AbortError') toast('Couldn’t share. Let them scan the code.', 2200, true);
+    }
+  }
+
+  function qr(text) {
+    if (!window.qrcode) return '';
+    const code = window.qrcode(0, 'M');
+    code.addData(text);
+    code.make();
+    return `<div class="qr" role="img" aria-label="QR code that opens this game">${
+      code.createSvgTag({ scalable: true, margin: 0 })}</div>`;
   }
 
   function reroll() {
@@ -864,6 +1052,7 @@
   function setup() {
     const g = S.g;
     const going = g && !g.over;
+    const invites = Rooms.ready; // friends can join on their own phones
     return `<fieldset><legend>Players</legend>${seg('count', [1, 2, 3, 4, 5].map((n) => [n, n]))}</fieldset>
       <fieldset><legend>Names</legend><div class="names">${SEATS.slice(0, S.count).map((c, i) =>
         `<input id="name${i}" data-name="${i}" style="--seat:${c}" maxlength="14" autocomplete="off"
@@ -873,8 +1062,10 @@
       <fieldset><legend>Run length</legend>${seg('floors', [[8, '8 floors'], [12, '12 floors'], [16, '16 floors']])}</fieldset>
       <fieldset><legend>Time bonus</legend>${seg('speed', [[0, 'Off'], [1, 'On']])}</fieldset>
       <div class="go">
-        ${going ? '<button class="primary" data-act="resume">Resume game</button>' : ''}
-        <button class="${going ? '' : 'primary'}" data-act="start">${g ? 'New game' : 'Deal the cards'}</button>
+        ${going ? `<button class="primary" data-act="resume">${invites && !g.room ? 'Resume' : 'Resume game'}</button>` : ''}
+        ${going && g.room ? `<button data-act="quit">${leaving ? 'Tap again to leave' : 'Leave game'}</button>`
+          : `<button class="${going ? '' : 'primary'}" data-act="start">${g ? 'New game' : 'Deal the cards'}</button>
+          ${invites ? '<button data-act="host">Invite friends</button>' : ''}`}
       </div>`;
   }
 
@@ -882,6 +1073,7 @@
     return `<ul>
         <li>Biscuit, the robot dog, sets each floor’s challenge and runs your shop.</li>
         <li>Find one match on your own board before time runs out, or lose one of ${CONFIG.hearts} hearts.</li>
+        <li>Friends can play on their own phones: they scan your code or open your link, and everyone climbs at once.</li>
         <li>A match scores chips × mult. Each card adds ${CONFIG.cardChips} chips and each differing trait adds 1 mult, so 15 × 2 = 30. Charms add more.</li>
         <li>With the time bonus on, a match earns up to ${CONFIG.speedBonus} extra points for the time left.</li>
         <li>Spend points on up to ${CONFIG.charmSlots} charms. Tap one in the shop to sell it for half. Spending never lowers your score.</li>
@@ -930,13 +1122,39 @@
       </section>`;
     },
 
+    join() {
+      return `<section class="center join">
+        ${host('happy', invite ? 'Someone wants you in their pack. Who are you?' : 'Bringing friends? Who should I say you are?')}
+        <input id="guest" class="field" data-guest maxlength="14" autocomplete="nickname" enterkeyhint="go"
+          aria-label="Your name" placeholder="Your name" value="${esc(S.guest || Online.user()?.name || '')}">
+        <button class="primary" data-act="enter">${invite ? 'Join game' : 'Get invite code'}</button>
+        <button data-act="leave">Back</button>
+      </section>`;
+    },
+
+    lobby() {
+      const g = S.g;
+      return `<section class="lobby center">
+        <h2>Scan to join</h2>
+        ${qr(inviteLink())}
+        <button data-act="share">Share link</button>
+        <ul class="ranks">${g.players.map((p, i) =>
+          `<li style="--seat:${SEATS[i]}"><span>${esc(p.name)}</span>${p.seat === g.room.seat ? '<small>You</small>' : ''}</li>`).join('')}</ul>
+        <p class="muted">${g.floors} floors, ${g.secs} seconds, ${g.mode === 'strict' ? 'all different' : 'classic'}${g.speed ? ', time bonus' : ''}</p>
+        ${g.room.host
+          ? `<button class="primary" data-act="begin" ${g.players.length < 2 ? 'disabled' : ''}>${g.players.length < 2 ? 'Waiting for friends' : 'Start the game'}</button>`
+          : '<p role="status">Waiting for the host to start.</p>'}
+        <button data-act="leave">Leave</button>
+      </section>`;
+    },
+
     pass() {
       const p = me();
       const t = S.g.turnState;
       return `<section class="pass center" style="--seat:${SEATS[S.g.turn]}">
         <p class="floor">${R.isBoss(p.floor) ? 'Boss floor' : 'Floor'} ${p.floor} of ${S.g.floors}: ${needs(p.floor)}</p>
         ${challenge()}
-        <p>${t.started ? 'Paused. Still your turn,' : solo() ? 'Get ready,' : 'Pass the phone to'}</p>
+        <p>${t.started ? 'Paused. Still your turn,' : solo() || apart() ? 'Get ready,' : 'Pass the phone to'}</p>
         <h1>${esc(p.name)}</h1>
         <p class="hearts">${hearts(p.hearts)}</p>
         <p><b>${p.total}</b> points · <b>${p.wallet}</b> to spend</p>
@@ -1004,12 +1222,27 @@
             skipping ? 'Undo skip' : `Skip floor ${p.floor + 1}`}</button>
           <button data-act="reroll" ${p.wallet < S.g.shop.rerollCost ? 'disabled' : ''}>Restock (${S.g.shop.rerollCost})</button>`}
           <button class="primary" data-act="done">${!stop && S.g.shop.next > p.floor + 1 ? `Skip to floor ${S.g.shop.next}`
-          : !solo() ? 'Pass phone' : stop ? 'See results' : 'Next floor'}</button></div>
+          : !solo() && !apart() ? 'Pass phone' : stop ? 'See results' : 'Next floor'}</button></div>
         ${stop ? '' : sheet()}
       </section>`;
     },
 
     over() {
+      const done = apart() ? 'leave' : 'menu';
+      // On separate phones, the first to finish waits and watches the rest.
+      if (apart() && !S.g.over) {
+        const others = S.g.players.map((p, i) => ({ p, i })).filter(({ i }) => i !== S.g.turn);
+        return `<section class="center">
+          ${host('idle', 'You’re done climbing. Let’s watch the others.')}
+          <div class="big">${me().total}</div>
+          <ul class="ranks">${others.map(({ p, i }) =>
+            `<li style="--seat:${SEATS[i]}"><span>${esc(p.name)} <small>${p.gone ? 'left' : p.hearts <= 0 ? 'out' : p.done ? 'finished'
+              : `floor ${p.floor}`}</small></span><b>${p.total}</b></li>`).join('')}</ul>
+          ${others.filter(({ p }) => Rooms.climbing(p) && p.idle > 120).map(({ p }) =>
+            `<button data-act="without" data-seat="${p.seat}">Finish without ${esc(p.name)}</button>`).join('')}
+          <button data-act="menu">Menu</button>
+        </section>`;
+      }
       if (solo()) {
         const p = S.g.players[0];
         return `<section class="center">
@@ -1028,8 +1261,8 @@
         ${host('happy', 'Good game, everyone. Rematch?')}
         <h1>${tied.length > 1 ? (tied.length > 2 ? 'It’s a tie' : `${tied.map((p) => esc(p.name)).join(' and ')} tie`) : `${esc(ranked[0].name)} wins`}</h1>
         <ol class="ranks">${ranked.map((p) =>
-          `<li style="--seat:${SEATS[S.g.players.indexOf(p)]}"><span>${esc(p.name)} ${p.hearts > 0 ? '' : '(out)'}</span><b>${p.total}</b></li>`).join('')}</ol>
-        <button class="primary" data-act="menu">Play again</button>
+          `<li style="--seat:${SEATS[S.g.players.indexOf(p)]}"><span>${esc(p.name)} ${p.gone ? '(left)' : p.hearts > 0 ? '' : '(out)'}</span><b>${p.total}</b></li>`).join('')}</ol>
+        <button class="primary" data-act="${done}">Play again</button>
       </section>`;
     },
   };
@@ -1078,9 +1311,32 @@
       go('menu');
     },
     start: newGame,
-    resume() { go(S.g.phase); },
+    resume() {
+      leaving = false;
+      go(S.g.phase);
+      sync();
+    },
+    host: () => askName(null),
+    enter: enterRoom,
+    share,
+    leave,
+    // Leaving a game in progress takes a second tap.
+    quit() {
+      if (leaving) return leave();
+      leaving = true;
+      render();
+    },
+    async begin() {
+      try { await Rooms.start(S.g.room); } catch (e) { toast(e.message, 2600, true); }
+      sync();
+    },
+    async without(el) {
+      try { await Rooms.drop(S.g.room, +el.dataset.seat); } catch (e) { toast(e.message, 2600, true); }
+      sync();
+    },
     menu() {
       if (busy) return;
+      leaving = false;
       pause();
       tab = 'setup';
       quip = '';
@@ -1110,14 +1366,20 @@
   });
   app.addEventListener('input', (e) => {
     Friends.input(e.target);
+    if (e.target.dataset.guest !== undefined) { S.guest = e.target.value; save(); }
     if (e.target.dataset.name === undefined) return;
     S.names[+e.target.dataset.name] = e.target.value.trim();
     save();
   });
   app.addEventListener('change', (e) => Friends.change(e.target));
-  app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.field) Friends.enter(e.target); });
+  app.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    if (e.target.dataset.field) Friends.enter(e.target);
+    if (e.target.dataset.guest !== undefined) enterRoom();
+  });
   window.addEventListener('online', () => Online.ready && Online.flush());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else sync(); });
+  setInterval(sync, 2000);
 
   function boot(data) {
     let d = data;
@@ -1145,7 +1407,15 @@
       tab = 'friends';
       Friends.open(S, () => { if (view === 'menu' && tab === 'friends') render(true); });
     }
-    render();
+    // An invite link, or a game on separate phones that a reload interrupted.
+    const code = Rooms.codeFrom(location.search);
+    if (code) history.replaceState(null, '', location.pathname);
+    if (code && !Rooms.ready) toast('This copy of the game can’t join others.', 2600, true);
+    if (apart() && !S.g.over && Rooms.ready && (!code || code === S.g.room.code)) {
+      go(S.g.phase);
+      sync();
+    } else if (code && Rooms.ready) askName(code);
+    else render();
     if (back) Friends.finish();
     // Sends any run that finished without a signal.
     if (Online.ready) Online.flush();
