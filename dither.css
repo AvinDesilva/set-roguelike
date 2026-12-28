@@ -15,8 +15,8 @@ body::before { content: none; }
 section { scrollbar-width: none; }
 section::-webkit-scrollbar { display: none; }
 #backdrop { z-index: -1; }
-/* The press ripple: one art pixel is six screen pixels. */
-#fx { z-index: 10; }
+/* The press ripple: one art pixel is six screen pixels. It runs over the backdrop, under everything else. */
+#fx { z-index: -1; }
 
 /* Things that can be pressed are blocks. ::before is the dithered side wall, showing below the
    face by --lift; ::after repeats the face on top of it, whatever colours the element has. */

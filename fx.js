@@ -1,4 +1,4 @@
-// The pixel ripple that answers a press, the dithered backdrop and the fills the art is shaded with.
+// The water ripple that spreads from a pressed button, the dithered backdrop and the fills the art is shaded with.
 (function (root) {
   'use strict';
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -92,14 +92,17 @@
   addEventListener('resize', light);
 
   // ---------- ripple ----------
-  // Bigger moments reach further, last longer and send more rings.
+  // The page is water and the buttons and cards are lily pads on it. Pressing one sends rings
+  // out from its own edge. They run under the other pads, which bob as the front goes by.
+  // Bigger moments reach further, last longer, send more rings and rock the pads harder.
   const TIERS = {
-    1: { reach: 46, ms: 260, band: 14, rings: 1 }, // menus and small buttons
-    2: { reach: 92, ms: 360, band: 22, rings: 1 }, // picking a card
-    3: { reach: 210, ms: 560, band: 36, rings: 1 }, // committing: deal, start, buy, sell
-    4: { reach: 1, ms: 800, band: 64, rings: 2 }, // a match (reach is a share of the screen)
-    5: { reach: 1.1, ms: 1200, band: 80, rings: 3 }, // a boss beaten or a run cleared
+    1: { reach: 60, ms: 480, band: 12, rings: 2, bob: 1.5 }, // menus and small buttons
+    2: { reach: 130, ms: 640, band: 18, rings: 2, bob: 3 }, // picking a card
+    3: { reach: 280, ms: 900, band: 26, rings: 3, bob: 4 }, // committing: deal, start, buy, sell
+    4: { reach: 1, ms: 1200, band: 40, rings: 4, bob: 6 }, // a match (reach is a share of the screen)
+    5: { reach: 1.1, ms: 1700, band: 52, rings: 5, bob: 8 }, // a boss beaten or a run cleared
   };
+  const GAP = 0.13; // how far each ring starts behind the one before, as a share of the time
   const ACTS = {
     pick: 2, hint: 2, reroll: 2, skip: 2, jump: 2, claim: 3,
     start: 3, resume: 3, ready: 3, buy: 3, sell: 3, swap: 3, trick: 3, done: 3,
@@ -112,51 +115,86 @@
   const ctx = canvas.getContext('2d');
   let live = [];
   let frame = 0;
-  let last = { x: innerWidth / 2, y: innerHeight / 2 };
+  let last = []; // the outline of the last pad pressed
 
-  function burst(tier, color = '#f1f2ff', at = last) {
+  // Where a pad sits and how round it is. Taken at once, as the game may redraw it away.
+  const outline = (el) => {
+    const { left, top, width, height } = el.getBoundingClientRect();
+    const round = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+    return { left, top, width, height, round: Math.min(round, width / 2, height / 2) };
+  };
+  // Distance from a point to a pad's edge; zero or less is under the pad.
+  function toEdge(x, y, p) {
+    const dx = Math.abs(x - p.left - p.width / 2) - p.width / 2 + p.round;
+    const dy = Math.abs(y - p.top - p.height / 2) - p.height / 2 + p.round;
+    return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - p.round;
+  }
+
+  // `pads`: the elements pressed, or nothing for the last one. Several make one joined wave.
+  function burst(tier, color = '#e9eaff', pads) {
     if (still()) return;
+    const from = pads ? pads.filter(Boolean).map(outline) : last;
+    if (!from.length) return;
     const t = TIERS[tier];
     const w = Math.ceil(innerWidth / PIXEL);
     const h = Math.ceil(innerHeight / PIXEL);
     if (canvas.width !== w || canvas.height !== h) {
+      live = [];
       canvas.width = w;
       canvas.height = h;
       canvas.style.width = w * PIXEL + 'px';
       canvas.style.height = h * PIXEL + 'px';
     }
+    // Worked out once, so each frame only compares numbers.
+    const far = new Float32Array(w * h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++)
+        far[y * w + x] = Math.min(...from.map((p) => toEdge((x + 0.5) * PIXEL, (y + 0.5) * PIXEL, p)));
     const reach = t.reach > 2 ? t.reach : t.reach * Math.hypot(innerWidth, innerHeight);
-    live.push({ ...t, reach: reach / PIXEL, band: t.band / PIXEL, x: at.x / PIXEL, y: at.y / PIXEL, color, born: performance.now() });
+    live.push({ ...t, reach, color, from, far, front: 0, born: performance.now() });
     if (!frame) frame = requestAnimationFrame(draw);
   }
 
-  function ring(r, radius, strength) {
-    const outer = radius + 1;
-    const inner = Math.max(0, radius - r.band);
-    const top = Math.max(0, Math.floor(r.y - outer));
-    const bottom = Math.min(canvas.height - 1, Math.ceil(r.y + outer));
-    const left = Math.max(0, Math.floor(r.x - outer));
-    const right = Math.min(canvas.width - 1, Math.ceil(r.x + outer));
-    for (let y = top; y <= bottom; y++)
-      for (let x = left; x <= right; x++) {
-        const d = Math.hypot(x + 0.5 - r.x, y + 0.5 - r.y);
-        if (d > radius || d < inner) continue;
-        // Densest at the leading edge, thinning out behind it.
-        if (((d - inner) / (radius - inner)) * strength * 16 > BAYER[(y % 4) * 4 + (x % 4)]) ctx.fillRect(x, y, 1, 1);
-      }
+  // Rocks the pads the front reached since the last frame.
+  function rock(r, front) {
+    document.querySelectorAll('section:not(.enter) :is(button, .card)').forEach((el) => {
+      if (el.closest('.tabs, .rivals')) return;
+      const b = el.getBoundingClientRect();
+      const gap = Math.min(...r.from.map((p) => Math.hypot(
+        Math.max(p.left - b.right, b.left - p.left - p.width, 0), Math.max(p.top - b.bottom, b.top - p.top - p.height, 0))));
+      if (gap <= Math.max(r.front, 1) || gap > front) return;
+      const dip = r.bob * (1 - 0.7 * (gap / r.reach));
+      el.animate([{ translate: '0 0' }, { translate: `0 ${-dip}px` }, { translate: `0 ${dip * 0.6}px` }, { translate: '0 0' }],
+        { duration: 420, easing: 'ease-in-out', composite: 'add' });
+    });
+    r.front = front;
   }
 
   function draw(now) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     live = live.filter((r) => now - r.born < r.ms);
+    const w = canvas.width;
     for (const r of live) {
       const age = Math.max(0, now - r.born) / r.ms;
-      ctx.fillStyle = r.color;
+      // Each ring: where its front is and how strong it still is.
+      const rings = [];
       for (let k = 0; k < r.rings; k++) {
-        const t = age * (1 + 0.25 * (r.rings - 1)) - 0.25 * k;
-        if (t <= 0 || t >= 1) continue;
-        ctx.globalAlpha = 0.85 - 0.45 * t;
-        ring(r, r.reach * (1 - (1 - t) ** 2.4), 1 - t * t);
+        const t = age * (1 + GAP * (r.rings - 1)) - GAP * k;
+        if (t > 0 && t < 1) rings.push([r.reach * (1 - (1 - t) ** 2), (1 - t * t) * (1 - 0.15 * k) * 16]);
+      }
+      if (rings.length && rings[0][0] > r.front) rock(r, rings[0][0]);
+      ctx.fillStyle = r.color;
+      for (let i = 0; i < r.far.length; i++) {
+        const d = r.far[i];
+        if (d < -PIXEL) continue;
+        const x = i % w;
+        const y = (i - x) / w;
+        const bar = BAYER[(y % 4) * 4 + (x % 4)] + 0.5;
+        for (const [front, strength] of rings) {
+          // Densest at the leading edge, thinning out behind it.
+          const behind = (front - d) / r.band;
+          if (behind >= 0 && behind < 1 && (1 - behind) * strength > bar) { ctx.fillRect(x, y, 1, 1); break; }
+        }
       }
     }
     frame = live.length ? requestAnimationFrame(draw) : 0;
@@ -166,23 +204,24 @@
   function tint(el) {
     if (el.classList.contains('card')) {
       const glyph = el.querySelector('.glyph');
-      return glyph ? getComputedStyle(glyph).color : '#f1f2ff';
+      return glyph ? getComputedStyle(glyph).color : '#e9eaff';
     }
     if (el.matches('.primary, [aria-pressed="true"]')) return getComputedStyle(el).backgroundColor;
-    return '#e9eaff';
+    return '#8da5f8';
   }
 
-  // Captured, so it is read before the game redraws the screen.
-  document.addEventListener('click', (e) => {
+  function press(e) {
     const el = e.target.closest?.('[data-act], button');
-    if (!el || el.disabled) return;
-    // A card's click comes twice, from its face and from its switch. Ripple once.
-    if (el.classList.contains('card') && e.target.tagName !== 'INPUT') return;
-    const box = el.getBoundingClientRect();
-    // A keyboard press has no point of its own.
-    last = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY }
-      : { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    if (!el || el.disabled || el.querySelector('input:disabled')) return;
+    last = [outline(el)];
     burst(ACTS[el.dataset.act] || (el.matches('.primary') ? 3 : 1), tint(el));
+  }
+  // The water moves as the pad goes down, not when it is let go.
+  document.addEventListener('pointerdown', (e) => { if (e.isPrimary && !e.button) press(e); }, true);
+  // Keyboards and screen readers click without a pointer. A card's label and switch both
+  // report a click, so only the switch counts.
+  document.addEventListener('click', (e) => {
+    if (e.detail === 0 && !(e.target.tagName !== 'INPUT' && e.target.closest?.('.card'))) press(e);
   }, true);
 
   root.FX = { burst };

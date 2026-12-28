@@ -69,6 +69,9 @@
   const PAW = `<svg viewBox="0 0 40 40" class="paw" aria-hidden="true"><ellipse cx="20" cy="27" rx="10" ry="8"/>
     <circle cx="7" cy="17" r="4.5"/><circle cx="15" cy="9" r="4.5"/><circle cx="25" cy="9" r="4.5"/><circle cx="33" cy="17" r="4.5"/></svg>`;
 
+  // The picked cards on the board, for the ripple to spread from.
+  const pads = () => sel.map((i) => app.querySelector(`.board [data-i="${i}"]`));
+
   function mark(picked = 'sel') {
     app.querySelectorAll('.board .card').forEach((el) => {
       const i = +el.dataset.i;
@@ -217,7 +220,7 @@
     };
     ask = null;
     // A match sends a wave across the screen; beating a boss or finishing the climb, a bigger one.
-    if (score) window.FX?.burst(R.isBoss(p.floor) || p.done ? 5 : 4, R.isBoss(p.floor) || p.done ? '#f2c14e' : '#7be0a4');
+    if (score) window.FX?.burst(R.isBoss(p.floor) || p.done ? 5 : 4, R.isBoss(p.floor) || p.done ? '#f2c14e' : '#7be0a4', pads());
     // The score is saved before the show starts, so the animation is only for watching.
     save();
     const done = () => { busy = false; sel = []; hints = []; go('shop'); };
@@ -375,8 +378,7 @@
       await wait(450);
       await roll(totalBox, 0, score.total, 700);
       panel.classList.add('slam');
-      const box = totalBox.getBoundingClientRect();
-      window.FX?.burst(3, '#f2c14e', { x: box.left + box.width / 2, y: box.top + box.height / 2 });
+      window.FX?.burst(3, '#f2c14e', [panel]);
       bump(totalBox.parentNode);
       await wait(350);
       await roll(totalLine.querySelector('b'), me().total - score.total, me().total, 500);
@@ -415,7 +417,7 @@
         const same = t.found && sel.every((n) => t.found.includes(n));
         if (!t.found || same) {
           mark('good');
-          if (!same) window.FX?.burst(3, '#7be0a4');
+          if (!same) window.FX?.burst(3, '#7be0a4', pads());
           if (!same) t.found = sel.slice();
           sel = []; hints = [];
           save();
@@ -432,7 +434,7 @@
       return finish(scoreOf(sel.map((n) => S.g.turnState.board[n])), spare);
     }
     mark('bad');
-    window.FX?.burst(3, '#f4768f');
+    window.FX?.burst(3, '#f4768f', pads());
     sel = [];
     toast(reason || `A match, but worth ${value}. This floor needs ${need}.`, 1800, true);
     redraw = setTimeout(() => { if (view === 'turn' && !busy && !sel.length) mark(); }, 700);
