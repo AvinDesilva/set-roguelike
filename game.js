@@ -232,13 +232,17 @@
     const panel = document.createElement('div');
     panel.className = 'tally';
     panel.style.height = height + 'px';
-    panel.innerHTML = `<p class="tally-label">Match!</p>
-      <div class="tally-sum"><b class="chipsbox">0</b><i>×</i><b class="multbox">0</b></div>
+    const term = (cls, unit, value) => `<span class="term ${cls}"><b>${value}</b><small>${unit}</small></span>`;
+    // One equation that fills in from left to right: chips × mult (+ time) = points.
+    panel.innerHTML = `<p class="tally-label">${gimmick(me().floor) === 'fetch' ? 'Your better match scores' : 'Match!'}</p>
+      <div class="tally-sum">${term('chipsbox', 'chips', 0)}<i>×</i>${term('multbox', 'mult', 0)}${
+        score.speed ? `<i>+</i>${term('timebox', 'time', '?')}` : ''}<i>=</i>${term('totalbox', 'points', '?')}</div>
       <p class="tally-total"><span>${esc(me().name)}: <b>${me().total - score.total}</b></span></p>`;
     below.forEach((el) => el.remove());
     app.querySelector('.play').appendChild(panel);
-    const [label, chipsBox, multBox, totalLine] = ['.tally-label', '.chipsbox', '.multbox', '.tally-total']
-      .map((s) => panel.querySelector(s));
+    const [label, chipsBox, multBox, timeBox, totalBox, totalLine] =
+      ['.tally-label', '.chipsbox b', '.multbox b', '.timebox b', '.totalbox b', '.tally-total']
+        .map((s) => panel.querySelector(s));
 
     let fast = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let wake = null;
@@ -285,29 +289,45 @@
           bump(cards[step.card]);
           pop(cards[step.card], `+${step.chips}`);
           chipsBox.textContent = show(chips);
-          bump(chipsBox);
+          bump(chipsBox.parentNode);
         } else {
           mult = step.times ? mult * step.times : mult + step.mult;
           cards.forEach(bump);
           multBox.textContent = show(mult);
-          bump(multBox);
+          bump(multBox.parentNode);
           label.textContent += step.times ? ` ×${step.times} mult` : ` +${step.mult} mult`;
         }
         await wait(beat);
         beat = Math.max(220, beat - 40);
       }
-      label.textContent = `${show(chips)} × ${show(mult)}${score.speed ? ` + ${score.speed} speed` : ''}`;
-      panel.classList.add('slam');
+      if (score.speed) {
+        label.textContent = `Time bonus +${score.speed}`;
+        timeBox.textContent = score.speed;
+        bump(timeBox.parentNode);
+        await wait(600);
+      }
+      label.textContent = 'Multiply!';
       await wait(450);
-      label.innerHTML = '<span class="won">+0</span>';
-      const won = label.firstChild;
-      won.textContent = '+' + score.total;
-      bump(label);
-      await wait(500);
-      await roll(totalLine.querySelector('b'), me().total - score.total, me().total, 700);
+      await roll(totalBox, 0, score.total, 700);
+      panel.classList.add('slam');
+      bump(totalBox.parentNode);
+      await wait(350);
+      await roll(totalLine.querySelector('b'), me().total - score.total, me().total, 500);
       bump(totalLine);
-      await wait(900);
       app.removeEventListener('pointerdown', hurry);
+      // The finished equation stays up long enough to read, even after hurrying.
+      label.textContent = 'Tap to continue';
+      await new Promise((resolve) => {
+        const next = () => {
+          clearTimeout(timer);
+          app.removeEventListener('click', next);
+          // Later than this click, so it can't also press a button in the shop.
+          setTimeout(resolve, 0);
+        };
+        const timer = setTimeout(next, 3500);
+        // A hurrying tap's own click arrives first, so listen a moment from now.
+        setTimeout(() => app.addEventListener('click', next), 250);
+      });
       if (S.g === g) done();
     })();
   }
@@ -610,7 +630,7 @@
   function keeper(score) {
     const p = me();
     const result = score
-      ? `<b class="result">Match! +${score.total}${score.chips ? ` <small>(${score.chips} × ${+score.mult.toFixed(1)}${score.speed ? ` + ${score.speed} speed` : ''})</small>` : ''}</b>`
+      ? `<b class="result">Match! +${score.total}${score.chips ? ` <small><em class="c">${score.chips} chips</em> × <em class="m">${+score.mult.toFixed(1)} mult</em>${score.speed ? ` + ${score.speed} time` : ''}</small>` : ''}</b>`
       : `<b class="result fail">${p.hearts <= 0 ? 'Out of hearts' : 'Time’s up. You lose a heart.'}</b>`;
     const [mood, says] = S.g.last.bought ? [S.g.last.mood || 'happy', S.g.last.says || 'Sold! It suits you.']
       : p.hearts <= 0 ? ['smug', 'Come back for a rematch.']
@@ -805,7 +825,7 @@
     return `<ul>
         <li>Biscuit, the robot dog, sets each floor’s challenge and runs your shop.</li>
         <li>Find one match on your own board before time runs out, or lose one of ${CONFIG.hearts} hearts.</li>
-        <li>A match scores chips × mult. Cards add chips, and each differing trait adds mult.</li>
+        <li>A match scores chips × mult. Each card adds ${CONFIG.cardChips} chips and each differing trait adds 1 mult, so 15 × 2 = 30. Charms add more.</li>
         <li>With the time bonus on, a match earns up to ${CONFIG.speedBonus} extra points for the time left.</li>
         <li>Spend points on up to ${CONFIG.charmSlots} charms. Tap one in the shop to sell it for half. Spending never lowers your score.</li>
         <li>Trailing in a group? Biscuit sells tricks to use on the leader, and far-behind last place gets +${CONFIG.underdogMult} mult.</li>
