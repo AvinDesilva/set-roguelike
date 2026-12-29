@@ -14,7 +14,7 @@ Best scores and games in progress are saved in the browser, per web address.
 
 ## Separate phones
 
-"Invite friends" shows a QR code and a link. Up to five players join with just a name, and the host starts. Everyone climbs at once at their own pace, each phone working out its own turns and telling the others where it stands every two seconds (`rooms.js` and the `terino_room_*` functions). Tricks land on the target's next turn, and catch-up compares players after the same number of turns. A player who finishes first watches the rest, and can end the wait for a phone that has been silent for two minutes. Nobody can join once a game has started, a game idle for three hours is gone, and a lobby idle for half an hour goes too. It needs the backend, so the button is hidden without one.
+"Invite friends" shows a QR code and a link. Up to five players join with just a name, and the host starts. Everyone climbs at once at their own pace, each phone working out its own turns and telling the others where it stands every two seconds (`rooms.js` and the `terino_room_*` functions). Tricks land on the target's next turn, and catch-up compares players after the same number of turns. A player who finishes first watches the rest, and can end the wait for a phone that has been silent for two minutes. Nobody can join once a game has started, a game idle for three hours is gone, and a lobby idle for half an hour goes too. One network can have 20 games open at a time. It needs the backend, so the button is hidden without one.
 
 ## Accounts and friends
 
