@@ -368,9 +368,11 @@ section > * { flex-shrink: 0; }
 .card:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 
 /* Dealing in */
-.enter > :not(.board):not(.items):not(.map):not(.ranks) { animation: deal 0.36s var(--pace) backwards; animation-delay: calc(var(--i, 0) * 45ms - var(--t, 0ms)); }
-.enter .board .card, .enter .items .item, .enter .map .node, .enter .names input, .enter .example .card, .enter .ranks li, .enter .menu li, .enter .charm { animation: deal 0.36s var(--pace) backwards; animation-delay: calc(var(--i, 0) * 35ms - var(--t, 0ms)); }
+.enter > :not(.board):not(.items):not(.map):not(.ranks) { animation: deal 0.36s var(--pace) backwards; animation-delay: calc(var(--i, 0) * var(--gap, 45ms) - var(--t, 0ms)); }
+.enter .board .card, .enter .items .item, .enter .map .node, .enter .names input, .enter .example .card, .enter .ranks li, .enter .menu li, .enter .charm { animation: deal 0.36s var(--pace) backwards; animation-delay: calc(var(--i, 0) * var(--gap, 35ms) - var(--t, 0ms)); }
 @keyframes deal { from { opacity: 0; transform: translateY(18px) scale(0.7) rotate(-5deg); } }
+/* The shop has the most to deal, and comes round every floor. */
+.shop.enter { --gap: 12ms; }
 @media (prefers-reduced-motion: reduce) { .enter *, .enter > * { animation: none !important; } }
 
 /* Biscuit */
