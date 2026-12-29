@@ -319,7 +319,7 @@
 
   // Plays a match like a slot machine: cards swell as they add chips, traits and
   // combos pump the mult, then the two multiply into the player's total.
-  // The clock is already stopped. Tapping hurries it along.
+  // The clock is already stopped. Tapping hurries it along, and Continue leaves at any point.
   function showScore(score, spare, done) {
     const g = S.g;
     const { cards, panel, others } = winScreen(spare);
@@ -340,11 +340,18 @@
     const hurry = () => { fast = true; if (wake) wake(); };
     // Attached after this tap has finished, so the third card does not skip the show.
     setTimeout(() => app.addEventListener('pointerdown', hurry), 0);
+    let timer = 0;
     const wait = (ms) => new Promise((resolve) => {
       if (fast) ms = Math.min(ms, 30);
-      const timer = setTimeout(resolve, ms);
+      timer = setTimeout(resolve, ms);
       wake = () => { clearTimeout(timer); resolve(); };
     });
+    const button = app.querySelector('.win .next');
+    button.addEventListener('click', () => {
+      clearTimeout(timer); // the show stops here
+      app.removeEventListener('pointerdown', hurry);
+      if (S.g === g) done();
+    }, { once: true });
     const bump = (el) => { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
     const lift = (card) => { bump(card); window.FX?.shine(card); };
     const show = (n) => String(+n.toFixed(1));
@@ -368,8 +375,9 @@
       let chips = 0;
       let mult = 0;
       // Each step comes a little quicker than the last, to build up to the payoff.
-      let beat = 480;
-      await wait(350);
+      let beat = 300;
+      await wait(250);
+      button.classList.add('shown');
       for (const step of score.steps) {
         step.ids?.forEach((id) => {
           const charm = app.querySelector(`.play .charm[data-id="${id}"]`);
@@ -390,32 +398,28 @@
           label.textContent += step.times ? ` ×${step.times} mult` : ` +${step.mult} mult`;
         }
         await wait(beat);
-        beat = Math.max(220, beat - 40);
+        beat = Math.max(150, beat - 30);
       }
       if (score.speed) {
         label.textContent = `Time bonus +${score.speed}`;
         timeBox.textContent = score.speed;
         bump(timeBox.parentNode);
-        await wait(600);
+        await wait(350);
       }
       label.textContent = 'Multiply!';
-      await wait(450);
-      await roll(totalBox, 0, score.total, 700);
+      await wait(250);
+      await roll(totalBox, 0, score.total, 400);
       panel.classList.add('slam');
       window.FX?.burst(3, '#f2c14e', [panel]);
       bump(totalBox.parentNode);
-      await wait(350);
-      await roll(totalLine.querySelector('b'), me().total - score.total, me().total, 500);
+      await wait(150);
+      await roll(totalLine.querySelector('b'), me().total - score.total, me().total, 250);
       bump(totalLine);
       app.removeEventListener('pointerdown', hurry);
-      // Nothing moves on until Continue, so there is time to read it all.
+      // Nothing moves on without Continue, so there is time to read it all.
       others.classList.add('shown');
       label.textContent = '';
-      const button = app.querySelector('.win .next');
-      button.classList.add('shown');
       button.focus({ preventScroll: true });
-      await new Promise((resolve) => button.addEventListener('click', resolve, { once: true }));
-      if (S.g === g) done();
     })();
   }
 
