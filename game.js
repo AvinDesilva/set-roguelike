@@ -57,9 +57,13 @@
     star: 'M50 7L62 36L93 38L69 58L77 89L50 72L23 89L31 58L7 38L38 36Z',
     hexagon: 'M50 8L87 29V71L50 92L13 71V29Z',
   };
-  const glyph = (shape, color, fill) =>
-    `<svg viewBox="0 0 100 100" class="glyph ${color}" aria-hidden="true"><path d="${PATHS[shape]}" fill="${
-      fill === 'solid' ? `url(#solid-${shape}-${color})` : fill === 'striped' ? `url(#stripe-${color})` : 'none'}"/></svg>`;
+  // Its shadow is a second, dark copy of the shape. A CSS drop-shadow filter is slow on phones.
+  const glyph = (shape, color, fill) => {
+    const path = (cls, solid, stripe) => `<path class="${cls}" d="${PATHS[shape]}" fill="${
+      fill === 'solid' ? solid : fill === 'striped' ? `url(#stripe-${stripe})` : 'none'}"/>`;
+    return `<svg viewBox="0 0 100 100" class="glyph ${color}" aria-hidden="true">${
+      path('shade', 'currentColor', 'shade')}${path('', `url(#solid-${shape}-${color})`, color)}</svg>`;
+  };
   // A card's shapes, in one line. The card's own proportions decide between a row and a column.
   const pips = (c) => `<span class="pips">${glyph(c.shape, c.color, c.fill).repeat(c.count)}</span>`;
   const say = (c) => `${c.count} ${c.color} ${c.fill} ${c.shape}${c.count > 1 ? 's' : ''}`;
@@ -163,8 +167,12 @@
     const t = S.g.turnState;
     const changed = Math.ceil(ms / 1000) !== Math.ceil(t.left / 1000);
     t.left = ms;
-    document.getElementById('time').textContent = Math.ceil(ms / 1000);
-    document.getElementById('timebar').style.width = (100 * ms) / fullTime() + '%';
+    // Written only when they change, so most ticks leave the page alone.
+    const [time, bar] = [document.getElementById('time'), document.getElementById('timebar')];
+    const secs = String(Math.ceil(ms / 1000));
+    if (time.textContent !== secs) time.textContent = secs;
+    const width = Math.round((200 * ms) / fullTime()) / 2 + '%';
+    if (bar.style.width !== width) bar.style.width = width;
     app.querySelector('.turnbar').classList.toggle('low', ms <= 5000);
     if (t.mud?.length && ms <= fullTime() / 2) {
       t.mud = [];
