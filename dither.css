@@ -1,10 +1,10 @@
 /* One-bit style, layered over styles.css: navy and pale, with ordered (Bayer) dithering for every
    shade. Colour is left to what the rules need: shapes, seats, chips and mult. Dither never runs
    behind text; it shades the sides of tiles, the lower face of cards and the backdrop. */
+/* The dither tiles are small PNGs, as phones redraw an SVG tile dot by dot each time it is used. */
 :root {
-  --side-lit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%237d8be6' d='M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1z'/%3E%3C/svg%3E");
-  --side-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%230b1030' d='M0 0h1v1h-1zM2 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1z'/%3E%3C/svg%3E");
-  --falloff: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%2336429a' d='M2 2h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM1 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1z'/%3E%3C/svg%3E");
+  --side-lit: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAK0lEQVR42mOo7X72n5aYYdSCEWABLkCqhlELRrIFo0ExagHlFoyCUUAxAAA8hErO3quPHQAAAABJRU5ErkJggg==");
+  --side-ink: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAALklEQVR42mPgFjD4jw0z4ACkqmcYtWAEWDAadKMWUG7BaFCMWjBaFo1aMAgsAADFInNQYOpMfwAAAABJRU5ErkJggg==");
 }
 /* Jersey: chunky pixel letters with digits that can't be mistaken for each other. The coarser cut
    is for big type and the finer one for reading. It is drawn small, so size-adjust brings it up
@@ -14,13 +14,23 @@
 body { font-family: Jersey, ui-rounded, system-ui, sans-serif; font-synthesis: none; letter-spacing: 0.01em; }
 h1, .big, .turnbar, .tally-sum .term b, .ranks b, .pop { font-family: "Jersey Big", Jersey, ui-rounded, system-ui, sans-serif; }
 
+/* Everything moves the way the shine does: off the mark at once, slowing as it lands, in chunky
+   steps rather than a glide. --pace is for one long move, --snap for each leg of a short one. */
+:root { --pace: steps(9); --snap: steps(4); }
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --pace: linear(0 0%, 0 2.8%, 0.111 2.8%, 0.111 8.7%, 0.222 8.7%, 0.222 15.0%, 0.333 15.0%, 0.333 21.8%, 0.444 21.8%, 0.444 29.3%, 0.556 29.3%, 0.556 37.6%, 0.667 37.6%, 0.667 47.3%, 0.778 47.3%, 0.778 59.2%, 0.889 59.2%, 0.889 76.4%, 1 76.4%, 1 100%);
+    --snap: linear(0 0%, 0 6.5%, 0.25 6.5%, 0.25 20.9%, 0.5 20.9%, 0.5 38.8%, 0.75 38.8%, 0.75 64.6%, 1 64.6%, 1 100%);
+  }
+}
 :root { --edge: #03051a; --lift: 4px; --pale: #e9eaff; --rule: #6473cf; --surface: #121945; --surface-2: #1d2663; }
 
+#app, #toast { image-rendering: pixelated; }
 body::before { content: none; }
 #backdrop, #fx { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 #backdrop canvas, #fx canvas { display: block; image-rendering: pixelated; }
 /* A scrollbar coming and going would change the width of everything. The page still scrolls. */
-section { scrollbar-width: none; }
+section { scrollbar-width: none; overflow-x: hidden; }
 section::-webkit-scrollbar { display: none; }
 #backdrop { z-index: -1; }
 /* The press ripple: one art pixel is six screen pixels. It runs over the backdrop, under everything else. */
@@ -31,37 +41,44 @@ section::-webkit-scrollbar { display: none; }
 #app :where(button, .card:not(.mud)) {
   --lift: 5px;
   --ring: 0 0 transparent;
-  --wall: #1a2258 var(--side-lit);
+  --wall: #1a2258;
   position: relative;
   isolation: isolate;
   border: 2px solid var(--rule);
-  transition: translate 70ms;
+  transition: translate 60ms steps(2);
+  /* Kept as a finished picture, so moving one never means drawing it again. */
+  will-change: transform;
 }
 #app :where(button, .card:not(.mud))::before, #app :where(button, .card:not(.mud))::after {
   content: "";
   position: absolute;
-  z-index: -1;
+  z-index: -2;
   inset: -2px;
   border: inherit;
   border-radius: inherit;
 }
 #app :where(button, .card:not(.mud))::before {
   bottom: calc(-2px - var(--lift));
-  background: var(--wall) left bottom / 8px 8px repeat-x border-box;
+  background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAK0lEQVR42mOo7X72n5aYYdSCEWABLkCqhlELRrIFo0ExagHlFoyCUUAxAAA8hErO3quPHQAAAABJRU5ErkJggg==") left bottom / 8px 8px repeat-x border-box;
+  background-color: var(--wall);
   box-shadow: 0 3px 0 var(--edge);
 }
+/* These pictures are written out, on lines with no var(): browsers take a picture set beside a
+   variable as a new one on every step of an animation, and draw the whole tile again. */
+#app :is(button.primary, .seg button[aria-pressed="true"], .node.target)::before { background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAALklEQVR42mPgFjD4jw0z4ACkqmcYtWAEWDAadKMWUG7BaFCMWjBaFo1aMAgsAADFInNQYOpMfwAAAABJRU5ErkJggg=="); }
 #app :where(button, .card:not(.mud))::after { background: inherit; box-shadow: var(--ring); }
 #app button { background-color: var(--surface); }
-#app button.primary { --lift: 7px; --wall: var(--pale) var(--side-ink); margin-bottom: 6px; background-color: var(--pale); border-color: var(--pale); color: var(--bg); }
+#app button.primary { --lift: 7px; --wall: var(--pale); margin-bottom: 6px; background-color: var(--pale); border-color: var(--pale); color: var(--bg); }
 #app .go button.primary, #app .win .primary { --lift: 5px; margin-bottom: 0; }
-#app .pass button.primary { --wall: var(--seat) var(--side-ink); background-color: var(--seat); border-color: var(--seat); }
+#app .pass button.primary { --wall: var(--seat); background-color: var(--seat); border-color: var(--seat); }
 #app .pass button:not(.primary) { border-color: var(--seat); }
-#app .seg button[aria-pressed="true"] { --wall: var(--pale) var(--side-ink); background-color: var(--pale); border-color: var(--pale); }
+#app .seg button[aria-pressed="true"] { --wall: var(--pale); background-color: var(--pale); border-color: var(--pale); }
 
 /* Cards are the thickest tiles, under a light from above. A picked one stays latched down. */
 #app .card:not(.mud) {
   --lift: 8px;
-  background: var(--surface) var(--falloff) left bottom / 8px 24px repeat-x;
+  background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAABICAYAAADs+TUPAAAAS0lEQVR42u3XsQ0AIAwDwUzFAIyZZWEBGgqCEPdS6m9sS4kAgAdpPcfqCAiAythtx5TgAwFgiwhsEWyRJhN4VwlupUWTCaSL4IBgAqb1fN7s+QOnAAAAAElFTkSuQmCC") left bottom / 8px 24px repeat-x;
+  background-color: var(--surface);
 }
 .board { gap: 14px 9px; padding-bottom: 11px; }
 .chosen { margin-bottom: 8px; }
@@ -87,14 +104,31 @@ section::-webkit-scrollbar { display: none; }
   .play .scores:not(:has(:nth-child(4))) > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 3px 12px; }
 }
 
+/* The shine: pressing a card or button tips it for a moment while a dithered rainbow crosses its
+   face, behind the text and shapes. fx.js adds this element and moves it with the ripple. */
+dither-shine { position: absolute; z-index: -1; inset: 0; border-radius: inherit; }
+dither-shine canvas { display: block; width: 100%; height: 100%; border-radius: inherit; image-rendering: pixelated; opacity: 0.8; }
+/* A held tile moves out from under a press near its edge. This keeps the press on it, and goes
+   as soon as it is let go, so it never takes a press meant for a neighbour. */
+dither-shine.held::before { content: ""; position: absolute; inset: -18px; }
+/* A wrong pick turns away once and settles. */
+#app .card.bad { animation: recoil 0.5s var(--snap); }
+@keyframes recoil {
+  25% { transform: perspective(420px) rotateX(-6deg) rotateY(28deg); }
+  60% { transform: perspective(420px) rotateX(3deg) rotateY(-14deg); }
+}
+#app .card.bump { animation: swell 0.34s var(--snap); }
+@keyframes swell { 40% { scale: 1.1; } }
+
 /* Pushed in while held. */
 #app button:active:not(:disabled) { --lift: 1px; translate: 0 4px; }
 #app .card:not(.mud):has(input:active:not(:disabled)) { --lift: 1px; translate: 0 7px; }
 #app button:disabled { --lift: 3px; }
 
 /* Shapes, icons and Biscuit are lit from the top left, and stand off their tile. */
-.card .glyph, .item .art svg { filter: drop-shadow(2px 3px 0 var(--edge)); }
-.mini .glyph, .charm svg { filter: drop-shadow(1px 2px 0 var(--edge)); }
+.glyph .shade { color: var(--edge); stroke: var(--edge); transform: translate(6px, 8px); }
+.item .art svg:not(.glyph) { filter: drop-shadow(2px 3px 0 var(--edge)); }
+.charm svg:not(.glyph) { filter: drop-shadow(1px 2px 0 var(--edge)); }
 .dog rect[fill="#f4f6ff"] { fill: url(#dither-white); }
 .dog :is(rect, ellipse)[fill="#a9bdfa"] { fill: url(#dither-ear); }
 
@@ -109,7 +143,7 @@ section::-webkit-scrollbar { display: none; }
 #app .node.skip { border-style: dashed; }
 #app .node.skip::before { content: none; }
 #app .node.here { --ring: 0 0 0 3px var(--pale); }
-#app .node.target { background-color: var(--pale); border-color: var(--pale); --wall: var(--pale) var(--side-ink); }
+#app .node.target { background-color: var(--pale); border-color: var(--pale); --wall: var(--pale); }
 #app .charm { --lift: 4px; }
 #app .charm.chewed { border: 2px dashed var(--red); }
 #app .charm.bump { border-color: var(--gold); }

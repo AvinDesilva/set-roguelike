@@ -57,9 +57,13 @@
     star: 'M50 7L62 36L93 38L69 58L77 89L50 72L23 89L31 58L7 38L38 36Z',
     hexagon: 'M50 8L87 29V71L50 92L13 71V29Z',
   };
-  const glyph = (shape, color, fill) =>
-    `<svg viewBox="0 0 100 100" class="glyph ${color}" aria-hidden="true"><path d="${PATHS[shape]}" fill="${
-      fill === 'solid' ? `url(#solid-${shape}-${color})` : fill === 'striped' ? `url(#stripe-${color})` : 'none'}"/></svg>`;
+  // Its shadow is a second, dark copy of the shape. A CSS drop-shadow filter is slow on phones.
+  const glyph = (shape, color, fill) => {
+    const path = (cls, solid, stripe) => `<path class="${cls}" d="${PATHS[shape]}" fill="${
+      fill === 'solid' ? solid : fill === 'striped' ? `url(#stripe-${stripe})` : 'none'}"/>`;
+    return `<svg viewBox="0 0 100 100" class="glyph ${color}" aria-hidden="true">${
+      path('shade', 'currentColor', 'shade')}${path('', `url(#solid-${shape}-${color})`, color)}</svg>`;
+  };
   // A card's shapes, in one line. The card's own proportions decide between a row and a column.
   const pips = (c) => `<span class="pips">${glyph(c.shape, c.color, c.fill).repeat(c.count)}</span>`;
   const say = (c) => `${c.count} ${c.color} ${c.fill} ${c.shape}${c.count > 1 ? 's' : ''}`;
@@ -163,8 +167,12 @@
     const t = S.g.turnState;
     const changed = Math.ceil(ms / 1000) !== Math.ceil(t.left / 1000);
     t.left = ms;
-    document.getElementById('time').textContent = Math.ceil(ms / 1000);
-    document.getElementById('timebar').style.width = (100 * ms) / fullTime() + '%';
+    // Written only when they change, so most ticks leave the page alone.
+    const [time, bar] = [document.getElementById('time'), document.getElementById('timebar')];
+    const secs = String(Math.ceil(ms / 1000));
+    if (time.textContent !== secs) time.textContent = secs;
+    const width = Math.round((200 * ms) / fullTime()) / 2 + '%';
+    if (bar.style.width !== width) bar.style.width = width;
     app.querySelector('.turnbar').classList.toggle('low', ms <= 5000);
     if (t.mud?.length && ms <= fullTime() / 2) {
       t.mud = [];
@@ -198,7 +206,7 @@
       const run = el.animate([
         { transform: `translate(${rects[was].left - box.left}px, ${rects[was].top - box.top}px)` },
         { transform: 'none' },
-      ], { duration: 420, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)' });
+      ], { duration: 430, easing: window.FX?.PACE || 'ease-out' });
       run.onfinish = () => { el.style.zIndex = ''; };
     });
   }
@@ -303,13 +311,13 @@
         el.animate([
           { transform: `translate(${from[k].left - to.left}px, ${from[k].top - to.top}px) scale(${from[k].width / to.width}, ${from[k].height / to.height})`, transformOrigin: '0 0' },
           { transform: 'none', transformOrigin: '0 0' },
-        ], { duration: 380, easing: 'cubic-bezier(0.3, 1.2, 0.5, 1)' });
+        ], { duration: 380, easing: window.FX?.PACE || 'ease-out' });
       });
     }
     return { cards, panel: win.querySelector('.tally'), others: win.querySelector('.others') };
   }
 
-  // Plays a match like a slot machine: cards twitch as they add chips, traits and
+  // Plays a match like a slot machine: cards swell as they add chips, traits and
   // combos pump the mult, then the two multiply into the player's total.
   // The clock is already stopped. Tapping hurries it along.
   function showScore(score, spare, done) {
@@ -338,6 +346,7 @@
       wake = () => { clearTimeout(timer); resolve(); };
     });
     const bump = (el) => { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
+    const lift = (card) => { bump(card); window.FX?.shine(card); };
     const show = (n) => String(+n.toFixed(1));
     const roll = async (el, from, to, ms) => {
       const ticks = fast ? 1 : 18;
@@ -369,13 +378,13 @@
         label.textContent = step.chips ? `${step.label} +${step.chips} chips` : step.label;
         if (step.chips) {
           chips += step.chips;
-          bump(cards[step.card]);
+          lift(cards[step.card]);
           pop(cards[step.card], `+${step.chips}`);
           chipsBox.textContent = show(chips);
           bump(chipsBox.parentNode);
         } else {
           mult = step.times ? mult * step.times : mult + step.mult;
-          cards.forEach(bump);
+          cards.forEach(lift);
           multBox.textContent = show(mult);
           bump(multBox.parentNode);
           label.textContent += step.times ? ` ×${step.times} mult` : ` +${step.mult} mult`;
@@ -1308,7 +1317,7 @@
     [...section.children].forEach((el, i) => el.style.setProperty('--i', i));
     section.querySelectorAll(DEALT).forEach((el, i) => el.style.setProperty('--i', i));
     clearTimeout(settle);
-    // Drop the class once dealt, so it cannot override the scoring twitches.
+    // Drop the class once dealt, so it cannot override the cards' own motion.
     settle = setTimeout(() => section.classList.remove('enter'), ENTRANCE - (carryOn ? since : 0));
   }
 
